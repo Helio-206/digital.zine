@@ -5,8 +5,6 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -22,12 +20,17 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * Edition (the sellable unit). Maps the {@code edicao} table. Soft delete via
+ * {@code removido_em}. The processing state of the flipbook lives on
+ * {@code flipbook_edicao} (a separate 1:1 entity), not here.
+ */
 @Entity
 @Table(name = "edicao")
-@Getter 
+@Getter
 @Setter
-@NoArgsConstructor 
-@AllArgsConstructor 
+@NoArgsConstructor
+@AllArgsConstructor
 @Builder
 public class Edition {
 
@@ -42,7 +45,7 @@ public class Edition {
     @Column(name = "tema", nullable = false, length = 150)
     private String theme;
 
-    @Column(name = "lema")
+    @Column(name = "lema", length = 200)
     private String tagline;
 
     @Column(name = "descricao", columnDefinition = "TEXT")
@@ -65,11 +68,6 @@ public class Edition {
     @Builder.Default
     private boolean free = false;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "estado_processamento", nullable = false)
-    @Builder.Default
-    private ProcessingStateEnum processingState = ProcessingStateEnum.PENDING;
-
     @Column(name = "criado_em", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -80,8 +78,12 @@ public class Edition {
     private LocalDateTime deletedAt;
 
     @PrePersist
-    void onCreate() { this.createdAt = LocalDateTime.now(); }
+    void onCreate() {
+        this.createdAt = LocalDateTime.now();
+    }
 
     @PreUpdate
-    void onUpdate() { this.updatedAt = LocalDateTime.now(); }
+    void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
+    }
 }
