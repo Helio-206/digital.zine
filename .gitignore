@@ -43,3 +43,9 @@ build/
 /frontend/*.local
 /frontend/.env*
 /frontend/.DS_Store
+
+# Local secrets / environment (never commit real credentials)
+.env
+.env.local
+/backend/.env
+!.env.example
