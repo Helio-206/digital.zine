@@ -85,8 +85,8 @@ public class EditionController {
 
     @PostMapping("/{id}/tags")
     @PreAuthorize("hasRole('ADMIN')")
-    public TagsResponse addTag(@PathVariable Long id, @Valid @RequestBody AddTagRequest request) {
-        return tagService.addTag(id, request.tag());
+    public ResponseEntity<TagsResponse> addTag(@PathVariable Long id, @Valid @RequestBody AddTagRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(tagService.addTag(id, request.tag()));
     }
 
     @DeleteMapping("/{id}/tags/{tag}")
