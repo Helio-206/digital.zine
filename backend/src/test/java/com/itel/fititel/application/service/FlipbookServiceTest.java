@@ -43,6 +43,9 @@ class FlipbookServiceTest {
     @Mock
     private FlipbookPageRepository flipbookPageRepository;
 
+    @Mock
+    private ContentAccessService contentAccessService;
+
     @InjectMocks
     private FlipbookService flipbookService;
 
@@ -104,5 +107,48 @@ class FlipbookServiceTest {
                 .isInstanceOf(ResourceNotFoundException.class);
         verify(flipbookPageRepository, never())
                 .findByFlipbookIdAndDeletedAtIsNullOrderByOrderAsc(any());
+    }
+
+    @Test
+    void resolveImageKey_checksAccessAndReturnsKey() {
+        when(editionRepository.findByIdAndDeletedAtIsNull(EDITION_ID)).thenReturn(Optional.of(edition()));
+        when(editionFlipbookRepository.findByEditionId(EDITION_ID))
+                .thenReturn(Optional.of(flipbook(ProcessingState.PRONTO)));
+        when(flipbookPageRepository.findByFlipbookIdAndOrderAndDeletedAtIsNull(FLIPBOOK_ID, 2))
+                .thenReturn(Optional.of(page(2, PageType.CONTEUDO)));
+
+        String key = flipbookService.resolveImageKey(EDITION_ID, 2, null);
+
+        assertThat(key).isEqualTo("edicoes/7/pagina-002.webp");
+        verify(contentAccessService).assertCanAccess(any(), any(), any());
+    }
+
+    @Test
+    void resolveImageKey_throwsWhenPageMissing() {
+        when(editionRepository.findByIdAndDeletedAtIsNull(EDITION_ID)).thenReturn(Optional.of(edition()));
+        when(editionFlipbookRepository.findByEditionId(EDITION_ID))
+                .thenReturn(Optional.of(flipbook(ProcessingState.PRONTO)));
+        when(flipbookPageRepository.findByFlipbookIdAndOrderAndDeletedAtIsNull(FLIPBOOK_ID, 9))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> flipbookService.resolveImageKey(EDITION_ID, 9, null))
+                .isInstanceOf(ResourceNotFoundException.class);
+        verify(contentAccessService, never()).assertCanAccess(any(), any(), any());
+    }
+
+    @Test
+    void updatePageType_changesTypeAndReturnsSummary() {
+        when(editionRepository.findByIdAndDeletedAtIsNull(EDITION_ID)).thenReturn(Optional.of(edition()));
+        when(editionFlipbookRepository.findByEditionId(EDITION_ID))
+                .thenReturn(Optional.of(flipbook(ProcessingState.PRONTO)));
+        FlipbookPage page = page(2, PageType.CONTEUDO);
+        when(flipbookPageRepository.findByFlipbookIdAndOrderAndDeletedAtIsNull(FLIPBOOK_ID, 2))
+                .thenReturn(Optional.of(page));
+
+        var summary = flipbookService.updatePageType(EDITION_ID, 2, PageType.CAPA);
+
+        assertThat(page.getType()).isEqualTo(PageType.CAPA);
+        assertThat(summary.type()).isEqualTo("CAPA");
+        verify(flipbookPageRepository).save(page);
     }
 }
