@@ -1,5 +1,6 @@
 package com.itel.fititel.application.service;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpHeaders;
@@ -25,10 +26,20 @@ public class SupabaseStorageService implements StorageService {
     private final String bucket;
     private final String serviceKey;
 
-    public SupabaseStorageService(RestClient.Builder restClientBuilder,
-                                  @Value("${supabase.storage.url}") String supabaseUrl,
+    @Autowired
+    public SupabaseStorageService(@Value("${supabase.storage.url}") String supabaseUrl,
                                   @Value("${supabase.storage.bucket}") String bucket,
                                   @Value("${supabase.storage.service-key}") String serviceKey) {
+        // Spring Boot does not expose a RestClient.Builder bean here, so build one
+        // internally rather than depending on injection.
+        this(RestClient.builder(), supabaseUrl, bucket, serviceKey);
+    }
+
+    // Visible for testing: lets a MockRestServiceServer bind to the builder.
+    SupabaseStorageService(RestClient.Builder restClientBuilder,
+                           String supabaseUrl,
+                           String bucket,
+                           String serviceKey) {
         this.restClient = restClientBuilder.build();
         this.supabaseUrl = supabaseUrl;
         this.bucket = bucket;
