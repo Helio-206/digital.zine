@@ -35,6 +35,9 @@ class EditionServiceTest {
     @Mock
     private MagazineRepository magazineRepository;
 
+    @Mock
+    private ActivityLogService activityLogService;
+
     @InjectMocks
     private EditionService editionService;
 

@@ -22,12 +22,17 @@ import com.itel.fititel.domain.repository.MagazineRepository;
 @Service
 public class EditionService {
 
+    private static final String TARGET = "edicao";
+
     private final EditionRepository editionRepository;
     private final MagazineRepository magazineRepository;
+    private final ActivityLogService activityLogService;
 
-    public EditionService(EditionRepository editionRepository, MagazineRepository magazineRepository) {
+    public EditionService(EditionRepository editionRepository, MagazineRepository magazineRepository,
+                          ActivityLogService activityLogService) {
         this.editionRepository = editionRepository;
         this.magazineRepository = magazineRepository;
+        this.activityLogService = activityLogService;
     }
 
     @Transactional
@@ -37,7 +42,9 @@ public class EditionService {
         edition.setMagazine(getMagazine(request.magazineId()));
         apply(edition, request.theme(), request.tagline(), request.description(),
                 request.price(), request.number(), request.releaseDate(), request.free());
-        return EditionMapper.toResponse(editionRepository.save(edition));
+        Edition saved = editionRepository.save(edition);
+        activityLogService.record("criou", TARGET, saved.getId());
+        return EditionMapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -60,7 +67,9 @@ public class EditionService {
         edition.setMagazine(getMagazine(request.magazineId()));
         apply(edition, request.theme(), request.tagline(), request.description(),
                 request.price(), request.number(), request.releaseDate(), request.free());
-        return EditionMapper.toResponse(editionRepository.save(edition));
+        Edition saved = editionRepository.save(edition);
+        activityLogService.record("editou", TARGET, saved.getId());
+        return EditionMapper.toResponse(saved);
     }
 
     @Transactional
@@ -68,6 +77,7 @@ public class EditionService {
         Edition edition = getActiveOrThrow(id);
         edition.setDeletedAt(LocalDateTime.now());
         editionRepository.save(edition);
+        activityLogService.record("removeu", TARGET, edition.getId());
     }
 
     private void apply(Edition edition, String theme, String tagline, String description,
