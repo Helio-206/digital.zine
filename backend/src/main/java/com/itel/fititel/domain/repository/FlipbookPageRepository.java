@@ -9,4 +9,7 @@ public interface FlipbookPageRepository extends JpaRepository<FlipbookPage, Long
 
     /** Active pages of a flipbook, in display order. */
     List<FlipbookPage> findByFlipbookIdAndDeletedAtIsNullOrderByOrderAsc(Long flipbookId);
+
+    /** Removes every page of a flipbook (used to rebuild on re-upload). */
+    void deleteByFlipbookId(Long flipbookId);
 }
