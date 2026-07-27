@@ -8,11 +8,14 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 public interface EditionRepository extends JpaRepository<Edition, Long> {
 
     Optional<Edition> findByIdAndDeletedAtIsNull(Long id);
+
+    List<Edition> findAllByIdInAndDeletedAtIsNull(List<Long> ids);
 
     /**
      * Paginated listing of active editions with optional filters. A null filter
