@@ -1,29 +1,21 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-
-const EDITIONS = [
-  {
-    id: 2,
-    vol: 2,
-    title: "Cibersegurança e Confiança na Era da Inteligência Artificial",
-    date: "Setembro 2026",
-    excerpt:
-      "Os desafios e as soluções para proteger dados, sistemas e relações digitais num mundo cada vez mais mediado por inteligência artificial.",
-    cover: "/images/revista-2025.png",
-  },
-  {
-    id: 1,
-    vol: 1,
-    title: "40 Anos de Inovação",
-    date: "Setembro 2025",
-    excerpt:
-      "Edição comemorativa dos 40 anos do ITEL — uma viagem pela história do ensino técnico e da inovação em telecomunicações em Angola.",
-    cover: "/images/revista-2025.png",
-  },
-];
+import * as editionsApi from "../api/editions";
 
 const Home = () => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [editions, setEditions] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    editionsApi.list({ page: 0, size: 20 }).then((res) => {
+      setEditions(res.data || []);
+    }).catch(() => {
+      setEditions([]);
+    }).finally(() => {
+      setLoading(false);
+    });
+  }, []);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -39,21 +31,23 @@ const Home = () => {
 
     document.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, []);
+  }, [editions]);
 
   const closeMenu = () => setMenuOpen(false);
 
-  const currentEdition = EDITIONS[0];
+  const currentEdition = editions[0];
+  const archive = editions.slice(1);
 
   return (
     <main>
-      {/* ── HERO ─────────────────────────────────── */}
       <section className="home-hero">
         <div className="home-hero__inner container">
           <div className="home-hero__text reveal">
-            <p className="home-hero__masthead">
-              Nº {currentEdition.vol} · {currentEdition.date}
-            </p>
+            {currentEdition && (
+              <p className="home-hero__masthead">
+                Nº {currentEdition.vol} · {currentEdition.date}
+              </p>
+            )}
             <h1 className="home-hero__title">
               Inovação e Futuro Digital em Angola
             </h1>
@@ -63,72 +57,97 @@ const Home = () => {
               redefinir o continente.
             </p>
             <div className="home-hero__actions">
-              <Link
-                to={`/edition/${currentEdition.id}`}
-                className="home-btn home-btn--primary"
-              >
-                Ler a edição actual
-              </Link>
+              {currentEdition ? (
+                <Link
+                  to={`/edition/${currentEdition.id}`}
+                  className="home-btn home-btn--primary"
+                >
+                  Ler a edição actual
+                </Link>
+              ) : !loading && (
+                <span className="home-btn home-btn--primary" style={{ opacity: 0.5, pointerEvents: 'none' }}>
+                  Nenhuma edição disponível
+                </span>
+              )}
               <Link to="/login" className="home-btn home-btn--outline">
                 Entrar
               </Link>
             </div>
           </div>
           <div className="home-hero__cover reveal reveal-delay-1">
-            <Link to={`/edition/${currentEdition.id}`}>
+            {currentEdition ? (
+              <Link to={`/edition/${currentEdition.id}`}>
+                <img
+                  src={currentEdition.cover}
+                  alt={`Capa — Nº ${currentEdition.vol}, ${currentEdition.title}`}
+                  className="home-hero__cover-img"
+                  width={380}
+                  height={538}
+                  loading="eager"
+                />
+              </Link>
+            ) : (
               <img
                 src="/images/hero-cover.png"
-                alt={`Capa — Nº ${currentEdition.vol}, ${currentEdition.title}`}
+                alt="FITITEL"
                 className="home-hero__cover-img"
                 width={380}
                 height={538}
                 loading="eager"
               />
-            </Link>
+            )}
           </div>
         </div>
       </section>
 
-      {/* ── ARCHIVE ──────────────────────────────── */}
       <section id="editions" className="home-archive">
         <div className="home-archive__inner container">
           <h2 className="home-archive__heading reveal">Arquivo</h2>
-          <ul className="home-archive__list reveal" role="list">
-            {EDITIONS.slice(1).map((ed) => (
-              <li key={ed.id} className="home-archive__row">
-                <Link
-                  to={`/edition/${ed.id}`}
-                  className="home-archive__row-inner"
-                >
-                  <span className="home-archive__row-meta">
-                    Nº {ed.vol} · {ed.date}
-                  </span>
-                  <span className="home-archive__row-body">
-                    <span className="home-archive__row-title">{ed.title}</span>
-                    <span className="home-archive__row-excerpt">
-                      {ed.excerpt}
-                    </span>
-                  </span>
-                  <svg
-                    className="home-archive__row-arrow"
-                    width="18"
-                    height="18"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
+          {loading ? (
+            <p className="reveal" style={{ color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
+              [CARREGANDO...]
+            </p>
+          ) : archive.length === 0 ? (
+            <p className="reveal" style={{ color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)' }}>
+              [EMPTY] Nenhuma edição encontrada.
+            </p>
+          ) : (
+            <ul className="home-archive__list reveal" role="list">
+              {archive.map((ed) => (
+                <li key={ed.id} className="home-archive__row">
+                  <Link
+                    to={`/edition/${ed.id}`}
+                    className="home-archive__row-inner"
                   >
-                    <path d="M5 12h14M12 5l7 7-7 7" />
-                  </svg>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                    <span className="home-archive__row-meta">
+                      Nº {ed.vol} · {ed.date}
+                    </span>
+                    <span className="home-archive__row-body">
+                      <span className="home-archive__row-title">{ed.title}</span>
+                      <span className="home-archive__row-excerpt">
+                        {ed.description}
+                      </span>
+                    </span>
+                    <svg
+                      className="home-archive__row-arrow"
+                      width="18"
+                      height="18"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    >
+                      <path d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </section>
 
-      {/* ── ABOUT ────────────────────────────────── */}
       <section id="about" className="home-about">
         <div className="home-about__inner container">
           <div className="home-about__content reveal">
@@ -158,7 +177,6 @@ const Home = () => {
         </div>
       </section>
 
-      {/* ── CLOSE ────────────────────────────────── */}
       <section className="home-close">
         <div className="home-close__inner container reveal">
           <p className="home-close__text">

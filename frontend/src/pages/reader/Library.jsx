@@ -1,9 +1,9 @@
-import { useState, useMemo } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
+import * as editionsApi from '../../api/editions'
+import * as favoritesApi from '../../api/favorites'
 import { getPurchasesByReader } from '../../data/mockPurchases'
-import { getFavoritesByReader } from '../../data/mockFavorites'
-import { MOCK_EDITIONS } from '../../data/mockAdmin'
 
 const TABS = [
   { key: 'purchases', label: 'As minhas revistas' },
@@ -13,24 +13,43 @@ const TABS = [
 const Library = () => {
   const { user } = useAuth()
   const [activeTab, setActiveTab] = useState('purchases')
+  const [allEditions, setAllEditions] = useState([])
+  const [favoriteIds, setFavoriteIds] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    if (!user) return
+    const fetchData = async () => {
+      setLoading(true)
+      try {
+        const [editionsRes, favRes] = await Promise.all([
+          editionsApi.list({ page: 0, size: 50 }),
+          favoritesApi.list({ page: 0, size: 50 }).catch(() => ({ data: [] })),
+        ])
+        setAllEditions(editionsRes.data || [])
+        setFavoriteIds(favRes.data.map(ed => ed.id))
+      } catch {
+        setAllEditions([])
+        setFavoriteIds([])
+      } finally {
+        setLoading(false)
+      }
+    }
+    fetchData()
+  }, [user])
 
   const purchasedIds = useMemo(() => {
     if (!user) return []
     return getPurchasesByReader(user.readerId).map(p => p.editionId)
   }, [user])
 
-  const favoriteIds = useMemo(() => {
-    if (!user) return []
-    return getFavoritesByReader(user.readerId).map(f => f.editionId)
-  }, [user])
-
   const purchased = useMemo(() => {
-    return MOCK_EDITIONS.filter(e => purchasedIds.includes(e.id))
-  }, [purchasedIds])
+    return allEditions.filter(e => purchasedIds.includes(e.id))
+  }, [allEditions, purchasedIds])
 
   const favorites = useMemo(() => {
-    return MOCK_EDITIONS.filter(e => favoriteIds.includes(e.id))
-  }, [favoriteIds])
+    return allEditions.filter(e => favoriteIds.includes(e.id))
+  }, [allEditions, favoriteIds])
 
   const items = activeTab === 'purchases' ? purchased : favorites
   const empty = activeTab === 'purchases'
@@ -59,7 +78,21 @@ const Library = () => {
         ))}
       </div>
 
-      {items.length === 0 ? (
+      {loading ? (
+        <div className="rl-empty">
+          <div className="system-log" style={{ maxWidth: 500, margin: '60px auto' }}>
+            <div className="system-log__header">
+              <span className="system-log__prompt">user@fittel:~$</span>
+              <span className="system-log__cmd">ls {activeTab}/</span>
+            </div>
+            <div className="system-log__body">
+              <p style={{ color: 'var(--text-tertiary)', fontFamily: 'var(--font-mono)', fontSize: '0.9rem' }}>
+                [LOADING] A carregar...
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : items.length === 0 ? (
         <div className="rl-empty">
           <div className="system-log" style={{ maxWidth: 500, margin: '60px auto' }}>
             <div className="system-log__header">

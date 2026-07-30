@@ -42,6 +42,7 @@ build/
 /frontend/.impeccable/
 /frontend/*.local
 /frontend/.env*
+!/frontend/.env.example
 /frontend/.DS_Store
 
 # Local secrets / environment (never commit real credentials)

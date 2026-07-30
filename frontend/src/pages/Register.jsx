@@ -5,9 +5,23 @@ import { useAuth } from '../context/AuthContext'
 const Register = () => {
   const navigate = useNavigate()
   const { register, user } = useAuth()
-  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
+  const [form, setForm] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    dateOfBirth: '',
+    password: '',
+    confirm: '',
+  })
   const [error, setError] = useState('')
-  const [touched, setTouched] = useState({ name: false, email: false, password: false, confirm: false })
+  const [touched, setTouched] = useState({
+    firstName: false,
+    lastName: false,
+    email: false,
+    dateOfBirth: false,
+    password: false,
+    confirm: false,
+  })
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -23,26 +37,36 @@ const Register = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    setTouched({ name: true, email: true, password: true, confirm: true })
+    setTouched({
+      firstName: true,
+      lastName: true,
+      email: true,
+      dateOfBirth: true,
+      password: true,
+      confirm: true,
+    })
 
-    if (!form.name.trim() || !form.email.trim() || !form.password.trim() || !form.confirm.trim()) return
-    if (form.password !== form.confirm) {
+    const { firstName, lastName, email, dateOfBirth, password, confirm } = form
+    if (!firstName.trim() || !lastName.trim() || !email.trim() || !dateOfBirth || !password.trim() || !confirm.trim()) {
+      return
+    }
+    if (password !== confirm) {
       setError('As palavras-passe não coincidem.')
       return
     }
-    if (form.password.length < 4) {
-      setError('A palavra-passe deve ter pelo menos 4 caracteres.')
+    if (password.length < 8) {
+      setError('A palavra-passe deve ter pelo menos 8 caracteres.')
       return
     }
 
     setSubmitting(true)
     setError('')
 
-    const ok = register(form.name, form.email, form.password)
-    if (ok) {
+    const result = await register({ firstName, lastName, email, password, dateOfBirth })
+    if (result.ok) {
       navigate('/library')
     } else {
-      setError('Este email já está registado.')
+      setError(result.message)
       setSubmitting(false)
     }
   }
@@ -66,20 +90,37 @@ const Register = () => {
 
           <form className="login__form" onSubmit={handleSubmit} noValidate>
             <div className="login__field">
-              <label className="login__label" htmlFor="name">Nome</label>
+              <label className="login__label" htmlFor="firstName">Nome próprio</label>
               <input
-                id="name"
+                id="firstName"
                 type="text"
-                className={`login__input ${touched.name && !form.name.trim() ? 'login__input--error' : ''}`}
+                className={`login__input ${touched.firstName && !form.firstName.trim() ? 'login__input--error' : ''}`}
                 placeholder="O seu nome"
-                value={form.name}
-                onChange={set('name')}
-                onBlur={blur('name')}
-                autoComplete="name"
+                value={form.firstName}
+                onChange={set('firstName')}
+                onBlur={blur('firstName')}
+                autoComplete="given-name"
                 autoFocus
               />
-              {touched.name && !form.name.trim() && (
-                <span className="login__field-error">Indique o seu nome</span>
+              {touched.firstName && !form.firstName.trim() && (
+                <span className="login__field-error">Indique o seu nome próprio</span>
+              )}
+            </div>
+
+            <div className="login__field">
+              <label className="login__label" htmlFor="lastName">Apelido</label>
+              <input
+                id="lastName"
+                type="text"
+                className={`login__input ${touched.lastName && !form.lastName.trim() ? 'login__input--error' : ''}`}
+                placeholder="O seu apelido"
+                value={form.lastName}
+                onChange={set('lastName')}
+                onBlur={blur('lastName')}
+                autoComplete="family-name"
+              />
+              {touched.lastName && !form.lastName.trim() && (
+                <span className="login__field-error">Indique o seu apelido</span>
               )}
             </div>
 
@@ -101,12 +142,28 @@ const Register = () => {
             </div>
 
             <div className="login__field">
+              <label className="login__label" htmlFor="dateOfBirth">Data de nascimento</label>
+              <input
+                id="dateOfBirth"
+                type="date"
+                className={`login__input ${touched.dateOfBirth && !form.dateOfBirth ? 'login__input--error' : ''}`}
+                value={form.dateOfBirth}
+                onChange={set('dateOfBirth')}
+                onBlur={blur('dateOfBirth')}
+                autoComplete="bday"
+              />
+              {touched.dateOfBirth && !form.dateOfBirth && (
+                <span className="login__field-error">Indique a sua data de nascimento</span>
+              )}
+            </div>
+
+            <div className="login__field">
               <label className="login__label" htmlFor="password">Palavra-passe</label>
               <input
                 id="password"
                 type="password"
                 className={`login__input ${touched.password && !form.password.trim() ? 'login__input--error' : ''}`}
-                placeholder="Mínimo 4 caracteres"
+                placeholder="Mínimo 8 caracteres"
                 value={form.password}
                 onChange={set('password')}
                 onBlur={blur('password')}

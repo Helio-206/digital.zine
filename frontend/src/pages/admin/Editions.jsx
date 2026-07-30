@@ -1,24 +1,33 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { MOCK_EDITIONS } from '../../data/mockAdmin'
-import { addLog } from '../../data/mockLogs'
-
-const STATUS_MAP = {
-  published: { label: 'Publicado', cls: 'ad-badge--success' },
-  draft: { label: 'Rascunho', cls: 'ad-badge--warning' },
-}
+import * as editionsApi from '../../api/editions'
 
 const Editions = () => {
   const navigate = useNavigate()
-  const [editions, setEditions] = useState(() => [...MOCK_EDITIONS])
+  const [editions, setEditions] = useState([])
+  const [loading, setLoading] = useState(true)
   const [confirmId, setConfirmId] = useState(null)
 
-  const handleDelete = (id) => {
-    const target = editions.find((e) => e.id === id)
-    if (target) {
-      addLog('apagou', 'edicao', id, target.title, `Removeu a edição "${target.title}" do sistema`)
+  const fetchEditions = () => {
+    setLoading(true)
+    editionsApi.list({ page: 0, size: 100 }).then((res) => {
+      setEditions(res.data || [])
+    }).catch(() => {
+      setEditions([])
+    }).finally(() => {
+      setLoading(false)
+    })
+  }
+
+  useEffect(() => { fetchEditions() }, [])
+
+  const handleDelete = async (id) => {
+    try {
+      await editionsApi.remove(id)
+      setEditions((prev) => prev.filter((e) => e.id !== id))
+    } catch {
+      alert('Erro ao apagar edição.')
     }
-    setEditions((prev) => prev.filter((e) => e.id !== id))
     setConfirmId(null)
   }
 
@@ -41,46 +50,44 @@ const Editions = () => {
               <th>Vol</th>
               <th>Titulo</th>
               <th>Data</th>
-              <th>Editor</th>
               <th>Preco</th>
               <th>Estado</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {editions.map((ed) => {
-              const st = STATUS_MAP[ed.status] || STATUS_MAP.draft
-              return (
-                <tr key={ed.id}>
-                  <td className="ad-table__mono">{ed.vol}</td>
-                  <td>
-                    <span className="ad-table__title">{ed.title}</span>
-                    {ed.pdfFile && <span className="ad-table__sub">PDF anexado</span>}
-                  </td>
-                  <td className="ad-table__mono">{ed.date}</td>
-                  <td>{ed.editor}</td>
-                  <td>
-                    {ed.isFree ? (
-                      <span className="ad-badge ad-badge--success">GRATIS</span>
-                    ) : (
-                      <span className="ad-table__mono">{ed.price}</span>
-                    )}
-                  </td>
-                  <td><span className={`ad-badge ${st.cls}`}>{st.label}</span></td>
-                  <td className="ad-table__actions">
-                    <button className="ad-btn-sm" onClick={() => navigate(`/admin/editions/${ed.id}`)}>
-                      Ver
-                    </button>
-                    <button className="ad-btn-sm ad-btn-sm--danger" onClick={() => setConfirmId(ed.id)}>
-                      Apagar
-                    </button>
-                  </td>
-                </tr>
-              )
-            })}
-            {editions.length === 0 && (
+            {loading ? (
               <tr>
-                <td colSpan="7" className="ad-table__empty">
+                <td colSpan="6" className="ad-table__empty">A carregar...</td>
+              </tr>
+            ) : editions.map((ed) => (
+              <tr key={ed.id}>
+                <td className="ad-table__mono">{ed.vol}</td>
+                <td>
+                  <span className="ad-table__title">{ed.title}</span>
+                </td>
+                <td className="ad-table__mono">{ed.date}</td>
+                <td>
+                  {ed.isFree ? (
+                    <span className="ad-badge ad-badge--success">GRATIS</span>
+                  ) : (
+                    <span className="ad-table__mono">{ed.price}</span>
+                  )}
+                </td>
+                <td><span className={`ad-badge ${ed.status === 'published' ? 'ad-badge--success' : 'ad-badge--warning'}`}>{ed.status === 'published' ? 'Publicado' : 'Rascunho'}</span></td>
+                <td className="ad-table__actions">
+                  <button className="ad-btn-sm" onClick={() => navigate(`/admin/editions/${ed.id}`)}>
+                    Ver
+                  </button>
+                  <button className="ad-btn-sm ad-btn-sm--danger" onClick={() => setConfirmId(ed.id)}>
+                    Apagar
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {!loading && editions.length === 0 && (
+              <tr>
+                <td colSpan="6" className="ad-table__empty">
                   Nenhuma edicao encontrada.
                 </td>
               </tr>

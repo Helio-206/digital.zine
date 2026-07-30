@@ -1,18 +1,48 @@
-import { useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { MOCK_EDITIONS } from '../../data/mockAdmin'
-
-const STATUS_MAP = {
-  published: { label: 'Publicado', cls: 'ad-badge--success' },
-  draft: { label: 'Rascunho', cls: 'ad-badge--warning' },
-}
+import * as editionsApi from '../../api/editions'
 
 const EditionDetail = () => {
   const { id } = useParams()
   const navigate = useNavigate()
-  const edition = MOCK_EDITIONS.find((e) => e.id === Number(id))
+  const [edition, setEdition] = useState(null)
+  const [articles, setArticles] = useState([])
+  const [tags, setTags] = useState([])
+  const [loading, setLoading] = useState(true)
 
-  useEffect(() => { window.scrollTo(0, 0) }, [id])
+  const numId = Number(id)
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    const fetchData = async () => {
+      setLoading(true)
+      try {
+        const [ed, arts, tgs] = await Promise.all([
+          editionsApi.getById(numId),
+          editionsApi.listArticles(numId).catch(() => []),
+          editionsApi.listTags(numId).catch(() => []),
+        ])
+        setEdition(ed)
+        setArticles(arts)
+        setTags(tgs)
+      } catch {
+        setEdition(null)
+      } finally {
+        setLoading(false)
+      }
+    }
+    fetchData()
+  }, [numId])
+
+  if (loading) {
+    return (
+      <div className="ad-editions">
+        <div className="ad-page-header">
+          <h1 className="ad-page-title">A carregar...</h1>
+        </div>
+      </div>
+    )
+  }
 
   if (!edition) {
     return (
@@ -27,8 +57,6 @@ const EditionDetail = () => {
       </div>
     )
   }
-
-  const st = STATUS_MAP[edition.status] || STATUS_MAP.draft
 
   return (
     <div className="ad-editions">
@@ -48,7 +76,7 @@ const EditionDetail = () => {
           <div className="ad-detail__grid">
             <div className="ad-detail__block">
               <span className="ad-detail__block-key">Estado</span>
-              <span className={`ad-badge ${st.cls}`}>{st.label}</span>
+              <span className={`ad-badge ad-badge--success`}>Publicado</span>
             </div>
             <div className="ad-detail__block">
               <span className="ad-detail__block-key">Preco</span>
@@ -59,24 +87,12 @@ const EditionDetail = () => {
               )}
             </div>
             <div className="ad-detail__block">
-              <span className="ad-detail__block-key">Editor</span>
-              <span className="ad-detail__block-value">{edition.editor}</span>
+              <span className="ad-detail__block-key">Revista</span>
+              <span className="ad-detail__block-value">{edition.magazineName || '—'}</span>
             </div>
             <div className="ad-detail__block">
               <span className="ad-detail__block-key">Paginas</span>
               <span className="ad-detail__block-value ad-table__mono">{edition.pages}</span>
-            </div>
-            <div className="ad-detail__block">
-              <span className="ad-detail__block-key">Idioma</span>
-              <span className="ad-detail__block-value">{edition.language}</span>
-            </div>
-            <div className="ad-detail__block">
-              <span className="ad-detail__block-key">PDF</span>
-              {edition.pdfFile ? (
-                <span className="ad-table__mono" style={{ color: 'var(--accent-terminal)' }}>Anexado</span>
-              ) : (
-                <span className="ad-table__mono" style={{ color: 'var(--text-tertiary)' }}>Nenhum</span>
-              )}
             </div>
           </div>
         </div>
@@ -95,37 +111,29 @@ const EditionDetail = () => {
           </div>
         )}
 
-        <div className="ad-detail__section">
-          <h3 className="ad-detail__section-title">Tags</h3>
-          <div className="ad-detail__tags">
-            {edition.tags.map((tag, i) => (
-              <span key={i} className="ad-detail__tag">{tag}</span>
-            ))}
+        {tags.length > 0 && (
+          <div className="ad-detail__section">
+            <h3 className="ad-detail__section-title">Tags</h3>
+            <div className="ad-detail__tags">
+              {tags.map((tag, i) => (
+                <span key={i} className="ad-detail__tag">{tag}</span>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="ad-detail__section">
-          <h3 className="ad-detail__section-title">Artigos ({edition.articles.length})</h3>
+          <h3 className="ad-detail__section-title">Artigos ({articles.length})</h3>
           <div className="ad-detail__articles">
-            {edition.articles.map((a, i) => (
-              <div key={i} className="ad-detail__article">
+            {articles.length === 0 ? (
+              <p className="ad-detail__text" style={{ color: 'var(--text-tertiary)' }}>Nenhum artigo.</p>
+            ) : articles.map((a, i) => (
+              <div key={a.id ?? i} className="ad-detail__article">
                 <span className="ad-detail__article-page ad-table__mono">{a.page}</span>
                 <div>
                   <span className="ad-detail__article-title">{a.title}</span>
                   {a.desc && <span className="ad-detail__article-desc">{a.desc}</span>}
                 </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="ad-detail__section">
-          <h3 className="ad-detail__section-title">Detalhes Tecnicos</h3>
-          <div className="ad-detail__grid">
-            {Object.entries(edition.technicalDetails || {}).map(([key, value]) => (
-              <div key={key} className="ad-detail__block">
-                <span className="ad-detail__block-key">{key}</span>
-                <span className="ad-detail__block-value">{value}</span>
               </div>
             ))}
           </div>

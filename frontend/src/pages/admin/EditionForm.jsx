@@ -1,29 +1,17 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { MOCK_EDITIONS, MOCK_EDITORS } from '../../data/mockAdmin'
-import { addLog } from '../../data/mockLogs'
+import * as editionsApi from '../../api/editions'
+import * as magazinesApi from '../../api/magazines'
 
-const EMPTY_EDITION = {
-  title: '', subtitle: '', description: '', cover: '',
-  date: '', editor: MOCK_EDITORS[0]?.name || '', language: 'Portugues',
-  pages: 0, price: 'AKZ ', isFree: false,
-  tags: [], overview: '', status: 'draft',
-  pdfFile: null,
-  articles: [],
-  technicalDetails: { isbn: '', format: 'Digital (PDF/EPUB) + Flipbook', dimensions: '210 x 297 mm (A4)', publisher: 'FITITEL Publishing, Luanda' },
-}
-
-const readFileAsDataURL = (file) =>
-  new Promise((resolve) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve({ name: file.name, size: file.size, dataUrl: reader.result })
-    reader.readAsDataURL(file)
-  })
-
-const formatFileSize = (bytes) => {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+const EMPTY_FORM = {
+  theme: '',
+  tagline: '',
+  description: '',
+  number: 1,
+  releaseDate: '',
+  price: 0,
+  free: false,
+  magazineId: '',
 }
 
 const EditionForm = () => {
@@ -31,81 +19,136 @@ const EditionForm = () => {
   const navigate = useNavigate()
   const isEditing = id && id !== 'new'
 
-  const [form, setForm] = useState(() => {
-    if (isEditing) {
-      const found = MOCK_EDITIONS.find((e) => e.id === Number(id))
-      return found ? { ...found, tags: [...found.tags], articles: found.articles.map((a) => ({ ...a })) } : null
-    }
-    return { ...EMPTY_EDITION, id: Date.now(), vol: MOCK_EDITIONS.length + 1 }
-  })
-
+  const [form, setForm] = useState({ ...EMPTY_FORM })
+  const [magazines, setMagazines] = useState([])
+  const [loading, setLoading] = useState(isEditing)
+  const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [articles, setArticles] = useState([])
+  const [tagsStr, setTagsStr] = useState('')
 
-  useEffect(() => { window.scrollTo(0, 0) }, [])
+  const numId = Number(id)
 
-  if (isEditing && !form) {
-    return (
-      <div className="ad-editions">
-        <div className="ad-page-header">
-          <h1 className="ad-page-title">Edicao nao encontrada</h1>
-          <button className="ad-btn" onClick={() => navigate('/admin/editions')}>Voltar</button>
-        </div>
-      </div>
-    )
-  }
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    magazinesApi.list().then(setMagazines).catch(() => {})
+
+    if (isEditing) {
+      setLoading(true)
+      Promise.all([
+        editionsApi.getById(numId),
+        editionsApi.listArticles(numId).catch(() => []),
+        editionsApi.listTags(numId).catch(() => []),
+      ]).then(([ed, arts, tgs]) => {
+        if (ed) {
+          setForm({
+            theme: ed.title || '',
+            tagline: ed.subtitle || '',
+            description: ed.description || '',
+            number: ed.vol || 1,
+            releaseDate: ed.dateIso || '',
+            price: parseFloat(String(ed.price || '0').replace(/[^0-9]/g, '')) || 0,
+            free: ed.isFree || false,
+            magazineId: ed.magazineId || '',
+          })
+          setArticles(arts.map(a => ({ title: a.title, desc: a.desc, page: a.page })))
+          setTagsStr((tgs || []).join(', '))
+        }
+      }).catch(() => {}).finally(() => setLoading(false))
+    }
+  }, [isEditing, numId])
 
   const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }))
 
-  const handleTagChange = (value) => {
-    set('tags', value.split(',').map((t) => t.trim()).filter(Boolean))
-  }
-
-  const handleFileChange = async (e) => {
-    const file = e.target.files[0]
-    if (!file) return
-    if (file.type !== 'application/pdf') {
-      alert('Por favor, selecione um ficheiro PDF.')
-      return
-    }
-    const fileData = await readFileAsDataURL(file)
-    set('pdfFile', fileData)
-  }
-
-  const handleRemovePdf = () => {
-    set('pdfFile', null)
-  }
-
   const handleArticleChange = (index, key, value) => {
-    const updated = [...form.articles]
+    const updated = [...articles]
     updated[index] = { ...updated[index], [key]: value }
-    set('articles', updated)
+    setArticles(updated)
   }
 
   const addArticle = () => {
-    set('articles', [...form.articles, { title: '', desc: '', page: 0 }])
+    setArticles([...articles, { title: '', desc: '', page: 0 }])
   }
 
   const removeArticle = (index) => {
-    set('articles', form.articles.filter((_, i) => i !== index))
+    setArticles(articles.filter((_, i) => i !== index))
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!form.title.trim() || !form.editor.trim()) return
-
-    if (isEditing) {
-      const idx = MOCK_EDITIONS.findIndex((e) => e.id === form.id)
-      if (idx !== -1) {
-        MOCK_EDITIONS[idx] = { ...form }
-      }
-      addLog('editou', 'edicao', form.id, form.title, `Editou a edição "${form.title}"`)
-    } else {
-      MOCK_EDITIONS.push({ ...form })
-      addLog('criou', 'edicao', form.id, form.title, `Criou a edição "${form.title}" com ${form.articles.length} artigos, ${form.pages} páginas`)
+    if (!form.theme.trim() || !form.magazineId) {
+      alert('Preencha o título e selecione uma revista.')
+      return
     }
 
-    setSaved(true)
-    setTimeout(() => navigate('/admin/editions'), 1200)
+    setSaving(true)
+    try {
+      const body = {
+        magazineId: Number(form.magazineId),
+        theme: form.theme,
+        tagline: form.tagline || undefined,
+        description: form.description || undefined,
+        number: Number(form.number),
+        releaseDate: form.releaseDate || undefined,
+        price: form.price,
+        free: form.free,
+      }
+
+      let editionId
+      if (isEditing) {
+        await editionsApi.update(numId, body)
+        editionId = numId
+      } else {
+        const created = await editionsApi.create(body)
+        editionId = created.id
+      }
+
+      const tagList = tagsStr.split(',').map((t) => t.trim()).filter(Boolean)
+      const existingTags = isEditing ? (await editionsApi.listTags(editionId).catch(() => [])) : []
+      const toRemove = existingTags.filter((t) => !tagList.includes(t))
+      const toAdd = tagList.filter((t) => !existingTags.includes(t))
+      for (const tag of toRemove) {
+        await editionsApi.removeTag(editionId, tag).catch(() => {})
+      }
+      for (const tag of toAdd) {
+        await editionsApi.addTag(editionId, tag).catch(() => {})
+      }
+
+      const existingArticles = isEditing ? (await editionsApi.listArticles(editionId).catch(() => [])) : []
+      for (const a of existingArticles) {
+        const match = articles.find((na) => na.title === a.title && na.page === a.page)
+        if (!match) {
+          await editionsApi.deleteArticle(editionId, a.id).catch(() => {})
+        }
+      }
+      for (let i = 0; i < articles.length; i++) {
+        const a = articles[i]
+        const existing = existingArticles[i]
+        const articleBody = { title: a.title, description: a.desc || undefined, page: a.page, order: i + 1 }
+        if (existing) {
+          await editionsApi.updateArticle(editionId, existing.id, articleBody).catch(() => {})
+        } else {
+          await editionsApi.createArticle(editionId, articleBody).catch(() => {})
+        }
+      }
+
+      setSaved(true)
+      setTimeout(() => navigate('/admin/editions'), 1200)
+    } catch {
+      alert('Erro ao guardar edição.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="ad-editions">
+        <div className="ad-page-header">
+          <h1 className="ad-page-title">A carregar...</h1>
+        </div>
+      </div>
+    )
   }
 
   if (saved) {
@@ -113,7 +156,7 @@ const EditionForm = () => {
       <div className="ad-editions">
         <div className="ad-page-header">
           <h1 className="ad-page-title">Edicao guardada</h1>
-          <p className="ad-page-desc" style={{ color: 'var(--accent-terminal)' }}>{form.title} foi salva com sucesso.</p>
+          <p className="ad-page-desc" style={{ color: 'var(--accent-terminal)' }}>{form.theme} foi salva com sucesso.</p>
           <button className="ad-btn ad-btn--primary" onClick={() => navigate('/admin/editions')}>
             Voltar as edicoes
           </button>
@@ -130,14 +173,38 @@ const EditionForm = () => {
       </div>
 
       <form className="ad-form" onSubmit={handleSubmit}>
-        <div className="ad-form__grid">
+        <div className="ad-form__grid ad-form__grid--4">
           <div className="ad-form__field">
-            <label className="ad-form__label">Titulo</label>
-            <input className="ad-form__input" value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="Titulo da edicao" required />
+            <label className="ad-form__label">Revista</label>
+            <select className="ad-form__select" value={form.magazineId} onChange={(e) => set('magazineId', e.target.value)} required>
+              <option value="">Selecionar revista</option>
+              {magazines.map((m) => (
+                <option key={m.id} value={m.id}>{m.name}</option>
+              ))}
+            </select>
           </div>
           <div className="ad-form__field">
-            <label className="ad-form__label">Subtitulo</label>
-            <input className="ad-form__input" value={form.subtitle} onChange={(e) => set('subtitle', e.target.value)} placeholder="Subtitulo (opcional)" />
+            <label className="ad-form__label">Numero (Vol.)</label>
+            <input className="ad-form__input" type="number" value={form.number} onChange={(e) => set('number', Number(e.target.value))} required />
+          </div>
+          <div className="ad-form__field">
+            <label className="ad-form__label">Data de Lancamento</label>
+            <input className="ad-form__input" type="date" value={form.releaseDate} onChange={(e) => set('releaseDate', e.target.value)} />
+          </div>
+          <div className="ad-form__field">
+            <label className="ad-form__label">Preco (AKZ)</label>
+            <input className="ad-form__input" type="number" value={form.price} onChange={(e) => set('price', Number(e.target.value))} disabled={form.free} min={0} />
+          </div>
+        </div>
+
+        <div className="ad-form__grid">
+          <div className="ad-form__field">
+            <label className="ad-form__label">Titulo (Tema)</label>
+            <input className="ad-form__input" value={form.theme} onChange={(e) => set('theme', e.target.value)} placeholder="Titulo da edicao" required />
+          </div>
+          <div className="ad-form__field">
+            <label className="ad-form__label">Subtitulo (Tagline)</label>
+            <input className="ad-form__input" value={form.tagline} onChange={(e) => set('tagline', e.target.value)} placeholder="Subtitulo (opcional)" />
           </div>
         </div>
 
@@ -146,90 +213,19 @@ const EditionForm = () => {
           <textarea className="ad-form__textarea" value={form.description} onChange={(e) => set('description', e.target.value)} placeholder="Breve descricao" rows={3} />
         </div>
 
-        <div className="ad-form__grid ad-form__grid--4">
-          <div className="ad-form__field">
-            <label className="ad-form__label">Data</label>
-            <input className="ad-form__input" value={form.date} onChange={(e) => set('date', e.target.value)} placeholder="Ex: Maio 2026" />
-          </div>
-          <div className="ad-form__field">
-            <label className="ad-form__label">Editor</label>
-            <select className="ad-form__select" value={form.editor} onChange={(e) => set('editor', e.target.value)}>
-              {MOCK_EDITORS.filter((ed) => ed.status === 'active').map((ed) => (
-                <option key={ed.id} value={ed.name}>{ed.name}</option>
-              ))}
-            </select>
-          </div>
-          <div className="ad-form__field">
-            <label className="ad-form__label">Idioma</label>
-            <input className="ad-form__input" value={form.language} onChange={(e) => set('language', e.target.value)} />
-          </div>
-          <div className="ad-form__field">
-            <label className="ad-form__label">Paginas</label>
-            <input className="ad-form__input" type="number" value={form.pages} onChange={(e) => set('pages', Number(e.target.value))} />
-          </div>
-        </div>
-
         <div className="ad-form__grid">
           <div className="ad-form__field">
             <label className="ad-form__label">Gratuita ou Paga?</label>
             <div className="ad-toggle">
-              <button
-                type="button"
-                className={`ad-toggle__btn ${form.isFree ? 'ad-toggle__btn--active' : ''}`}
-                onClick={() => { set('isFree', true); set('price', '') }}
-              >
-                Gratuita
-              </button>
-              <button
-                type="button"
-                className={`ad-toggle__btn ${!form.isFree ? 'ad-toggle__btn--active' : ''}`}
-                onClick={() => { set('isFree', false); set('price', 'AKZ ') }}
-              >
-                Paga
-              </button>
+              <button type="button" className={`ad-toggle__btn ${form.free ? 'ad-toggle__btn--active' : ''}`} onClick={() => set('free', true)}>Gratuita</button>
+              <button type="button" className={`ad-toggle__btn ${!form.free ? 'ad-toggle__btn--active' : ''}`} onClick={() => { set('free', false); if (form.price === 0) set('price', 1000) }}>Paga</button>
             </div>
-          </div>
-          <div className="ad-form__field">
-            <label className="ad-form__label">Preco</label>
-            <input className="ad-form__input" value={form.price} onChange={(e) => set('price', e.target.value)} placeholder="AKZ 2.900" disabled={form.isFree} />
-          </div>
-        </div>
-
-        <div className="ad-form__grid">
-          <div className="ad-form__field">
-            <label className="ad-form__label">Capa (URL)</label>
-            <input className="ad-form__input" value={form.cover} onChange={(e) => set('cover', e.target.value)} placeholder="/images/capa.png" />
-          </div>
-          <div className="ad-form__field">
-            <label className="ad-form__label">PDF da Revista</label>
-            {form.pdfFile ? (
-              <div className="ad-file-info">
-                <span className="ad-file-info__name">{form.pdfFile.name}</span>
-                <span className="ad-file-info__size">({formatFileSize(form.pdfFile.size)})</span>
-                <button type="button" className="ad-btn-sm ad-btn-sm--danger" onClick={handleRemovePdf}>Remover</button>
-              </div>
-            ) : (
-              <input type="file" accept=".pdf" className="ad-form__file" onChange={handleFileChange} />
-            )}
           </div>
         </div>
 
         <div className="ad-form__field">
           <label className="ad-form__label">Tags (separadas por virgula)</label>
-          <input className="ad-form__input" value={form.tags.join(', ')} onChange={(e) => handleTagChange(e.target.value)} placeholder="Tecnologia, Inovacao, Angola" />
-        </div>
-
-        <div className="ad-form__field">
-          <label className="ad-form__label">Visao Geral</label>
-          <textarea className="ad-form__textarea" value={form.overview} onChange={(e) => set('overview', e.target.value)} rows={4} />
-        </div>
-
-        <div className="ad-form__field">
-          <label className="ad-form__label">Estado</label>
-          <select className="ad-form__select" value={form.status} onChange={(e) => set('status', e.target.value)}>
-            <option value="draft">Rascunho</option>
-            <option value="published">Publicado</option>
-          </select>
+          <input className="ad-form__input" value={tagsStr} onChange={(e) => setTagsStr(e.target.value)} placeholder="Tecnologia, Inovacao, Angola" />
         </div>
 
         <div className="ad-form__section">
@@ -237,7 +233,7 @@ const EditionForm = () => {
             <h3 className="ad-form__section-title">Artigos</h3>
             <button type="button" className="ad-btn-sm" onClick={addArticle}>+ Adicionar artigo</button>
           </div>
-          {form.articles.map((article, i) => (
+          {articles.map((article, i) => (
             <div key={i} className="ad-form__article-row">
               <input className="ad-form__input" value={article.title} onChange={(e) => handleArticleChange(i, 'title', e.target.value)} placeholder="Titulo do artigo" />
               <input className="ad-form__input" value={article.desc} onChange={(e) => handleArticleChange(i, 'desc', e.target.value)} placeholder="Descricao" />
@@ -248,8 +244,8 @@ const EditionForm = () => {
         </div>
 
         <div className="ad-form__actions">
-          <button type="submit" className="ad-btn ad-btn--primary">
-            {isEditing ? 'Guardar alteracoes' : 'Criar edicao'}
+          <button type="submit" className="ad-btn ad-btn--primary" disabled={saving}>
+            {saving ? 'A guardar...' : isEditing ? 'Guardar alteracoes' : 'Criar edicao'}
           </button>
         </div>
       </form>

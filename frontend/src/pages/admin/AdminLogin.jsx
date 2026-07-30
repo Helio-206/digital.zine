@@ -3,30 +3,42 @@ import { useNavigate, Navigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 
 const AdminLogin = () => {
-  const { user, login } = useAuth()
+  const { user, login, logout } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [touched, setTouched] = useState({ email: false, password: false })
+  const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
     document.body.style.background = '#0B1120'
     return () => { document.body.style.background = '' }
   }, [])
 
-  if (user) return <Navigate to="/admin" replace />
+  if (user && (user.role === 'admin' || user.role === 'editor')) {
+    return <Navigate to="/admin" replace />
+  }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setTouched({ email: true, password: true })
     if (!email.trim() || !password.trim()) return
 
-    if (login(email.trim(), password.trim())) {
-      navigate('/admin', { replace: true })
-    } else {
-      setError('Credenciais invalidas. Tente novamente.')
+    setSubmitting(true)
+    const result = await login(email.trim(), password.trim())
+    if (!result.ok) {
+      setError(result.message)
+      setSubmitting(false)
+      return
     }
+    if (result.user.role !== 'admin' && result.user.role !== 'editor') {
+      logout()
+      setError('Esta conta não tem acesso à área de gestão.')
+      setSubmitting(false)
+      return
+    }
+    navigate('/admin', { replace: true })
   }
 
   return (
@@ -71,17 +83,10 @@ const AdminLogin = () => {
             />
           </div>
 
-          <button type="submit" className="ad-login__submit">
-            Entrar
+          <button type="submit" className="ad-login__submit" disabled={submitting}>
+            {submitting ? 'A entrar...' : 'Entrar'}
           </button>
         </form>
-
-        <div className="ad-login__hint">
-          <span className="ad-login__hint-prompt">admin@fittel.co</span>
-          <span className="ad-login__hint-sep">/</span>
-          <span className="ad-login__hint-prompt">editor@fittel.co</span>
-          <span className="ad-login__hint-text"> palavra-passe: admin123 / editor123</span>
-        </div>
 
         <a href="/" className="ad-login__back">Voltar ao site</a>
       </div>

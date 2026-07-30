@@ -3,7 +3,9 @@ import { useAuth } from '../context/AuthContext'
 
 export const ProtectedRoute = ({ children }) => {
   const { user } = useAuth()
-  if (!user) return <Navigate to="/admin/login" replace />
+  if (!user || (user.role !== 'admin' && user.role !== 'editor')) {
+    return <Navigate to="/admin/login" replace />
+  }
   return children || <Outlet />
 }
 

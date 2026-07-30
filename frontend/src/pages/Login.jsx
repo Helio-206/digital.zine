@@ -28,11 +28,11 @@ const Login = () => {
     setSubmitting(true)
     setError('')
 
-    const ok = login(email, password)
-    if (ok) {
+    const result = await login(email.trim(), password.trim())
+    if (result.ok) {
       navigate('/library')
     } else {
-      setError('Email ou palavra-passe incorrectos.')
+      setError(result.message)
       setSubmitting(false)
     }
   }
@@ -100,13 +100,6 @@ const Login = () => {
           </form>
 
           <div className="login__footer">
-            <div className="login__demo">
-              <span className="login__demo-prompt">user@fittel:~$</span>
-              <span className="login__demo-cmd">demo auth --list</span>
-            </div>
-            <p className="login__demo-accounts">
-              Demo: joao@email.com / 123456 &nbsp;|&nbsp; ana@email.com / 123456
-            </p>
             <p className="login__register">
               Ainda não tem conta?{' '}
               <Link to="/register" className="login__register-link">Criar conta</Link>
