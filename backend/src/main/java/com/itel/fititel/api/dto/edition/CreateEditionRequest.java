@@ -16,6 +16,7 @@ public record CreateEditionRequest(
         @NotNull @PositiveOrZero(message = "Price cannot be negative") Long price,
         @NotNull @Positive(message = "Edition number must be greater than 0") Integer number,
         @NotNull LocalDate releaseDate,
-        boolean free
+        boolean free,
+        boolean published
 ) {
 }

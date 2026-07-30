@@ -12,6 +12,7 @@ public record EditionResponse(
         int number,
         LocalDate releaseDate,
         boolean free,
+        boolean published,
         Long magazineId,
         String magazineName,
         String coverUrl

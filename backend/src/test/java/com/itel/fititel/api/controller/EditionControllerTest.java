@@ -49,7 +49,7 @@ class EditionControllerTest {
     }
 
     private static final String VALID_EDITION = """
-            {"magazineId":1,"theme":"Tema","price":290000,"number":5,"releaseDate":"2026-05-01","free":false}
+            {"magazineId":1,"theme":"Tema","price":290000,"number":5,"releaseDate":"2026-05-01","free":false,"published":false}
             """;
     private static final String VALID_ARTICLE = """
             {"title":"Artigo","description":"Desc","page":12,"order":1}
@@ -75,7 +75,7 @@ class EditionControllerTest {
 
     private EditionResponse sampleEdition() {
         return new EditionResponse(10L, "Tema", "Lema", "Desc", 290000L, 0, 5,
-                LocalDate.of(2026, 5, 1), false, 1L, "FITITEL", null);
+                LocalDate.of(2026, 5, 1), false, false, 1L, "FITITEL", null);
     }
 
     // ---------- editions ----------
@@ -98,6 +98,15 @@ class EditionControllerTest {
     @Test
     @WithMockUser(roles = "ADMIN")
     void adminCanCreate() throws Exception {
+        when(editionService.create(any())).thenReturn(sampleEdition());
+        mockMvc.perform(post("/api/v1/editions").contentType("application/json").content(VALID_EDITION))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(10));
+    }
+
+    @Test
+    @WithMockUser(roles = "EDITOR")
+    void editorCanCreate() throws Exception {
         when(editionService.create(any())).thenReturn(sampleEdition());
         mockMvc.perform(post("/api/v1/editions").contentType("application/json").content(VALID_EDITION))
                 .andExpect(status().isCreated())

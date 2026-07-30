@@ -2,6 +2,7 @@ package com.itel.fititel.application.service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -16,7 +17,11 @@ import com.itel.fititel.application.exception.BusinessRuleException;
 import com.itel.fititel.application.exception.ResourceNotFoundException;
 import com.itel.fititel.domain.entity.Edition;
 import com.itel.fititel.domain.entity.Magazine;
+import com.itel.fititel.domain.entity.PageType;
+import com.itel.fititel.domain.entity.ProcessingState;
+import com.itel.fititel.domain.repository.EditionFlipbookRepository;
 import com.itel.fititel.domain.repository.EditionRepository;
+import com.itel.fititel.domain.repository.FlipbookPageRepository;
 import com.itel.fititel.domain.repository.MagazineRepository;
 
 @Service
@@ -27,12 +32,18 @@ public class EditionService {
     private final EditionRepository editionRepository;
     private final MagazineRepository magazineRepository;
     private final ActivityLogService activityLogService;
+    private final EditionFlipbookRepository editionFlipbookRepository;
+    private final FlipbookPageRepository flipbookPageRepository;
 
     public EditionService(EditionRepository editionRepository, MagazineRepository magazineRepository,
-                          ActivityLogService activityLogService) {
+                          ActivityLogService activityLogService,
+                          EditionFlipbookRepository editionFlipbookRepository,
+                          FlipbookPageRepository flipbookPageRepository) {
         this.editionRepository = editionRepository;
         this.magazineRepository = magazineRepository;
         this.activityLogService = activityLogService;
+        this.editionFlipbookRepository = editionFlipbookRepository;
+        this.flipbookPageRepository = flipbookPageRepository;
     }
 
     @Transactional
@@ -41,7 +52,7 @@ public class EditionService {
         Edition edition = new Edition();
         edition.setMagazine(getMagazine(request.magazineId()));
         apply(edition, request.theme(), request.tagline(), request.description(),
-                request.price(), request.number(), request.releaseDate(), request.free());
+                request.price(), request.number(), request.releaseDate(), request.free(), request.published());
         Edition saved = editionRepository.save(edition);
         activityLogService.record("criou", TARGET, saved.getId());
         return EditionMapper.toResponse(saved);
@@ -52,12 +63,13 @@ public class EditionService {
         LocalDate startOfYear = year != null ? LocalDate.of(year, 1, 1) : null;
         LocalDate endOfYear = year != null ? LocalDate.of(year, 12, 31) : null;
         return editionRepository.search(magazineId, free, startOfYear, endOfYear, pageable)
-                .map(EditionMapper::toResponse);
+                .map(edition -> EditionMapper.toResponse(edition, resolveCoverUrl(edition.getId())));
     }
 
     @Transactional(readOnly = true)
     public EditionResponse getById(Long id) {
-        return EditionMapper.toResponse(getActiveOrThrow(id));
+        Edition edition = getActiveOrThrow(id);
+        return EditionMapper.toResponse(edition, resolveCoverUrl(id));
     }
 
     @Transactional
@@ -66,10 +78,32 @@ public class EditionService {
         Edition edition = getActiveOrThrow(id);
         edition.setMagazine(getMagazine(request.magazineId()));
         apply(edition, request.theme(), request.tagline(), request.description(),
-                request.price(), request.number(), request.releaseDate(), request.free());
+                request.price(), request.number(), request.releaseDate(), request.free(), request.published());
         Edition saved = editionRepository.save(edition);
         activityLogService.record("editou", TARGET, saved.getId());
         return EditionMapper.toResponse(saved);
+    }
+
+    /**
+     * Resolves the cover image URL from the edition's flipbook CAPA page, if the
+     * flipbook has finished processing and has one. Null otherwise (no flipbook
+     * yet, still processing, failed, or no CAPA page).
+     *
+     * <p>One extra query pair per edition (flipbook lookup + CAPA page lookup);
+     * acceptable at this catalog's expected volume. Revisit with a batch query
+     * if list sizes grow significantly.
+     */
+    private String resolveCoverUrl(Long editionId) {
+        return editionFlipbookRepository.findByEditionId(editionId)
+                .filter(flipbook -> flipbook.getProcessingState() == ProcessingState.PRONTO)
+                .flatMap(flipbook -> findCapaImageUrl(flipbook.getId(), editionId))
+                .orElse(null);
+    }
+
+    private Optional<String> findCapaImageUrl(Long flipbookId, Long editionId) {
+        return flipbookPageRepository
+                .findFirstByFlipbookIdAndTypeAndDeletedAtIsNullOrderByOrderAsc(flipbookId, PageType.CAPA)
+                .map(page -> "/api/v1/editions/%d/pages/%d/image".formatted(editionId, page.getOrder()));
     }
 
     @Transactional
@@ -81,7 +115,7 @@ public class EditionService {
     }
 
     private void apply(Edition edition, String theme, String tagline, String description,
-                       Long price, Integer number, LocalDate releaseDate, boolean free) {
+                       Long price, Integer number, LocalDate releaseDate, boolean free, boolean published) {
         edition.setTheme(theme);
         edition.setTagline(tagline);
         edition.setDescription(description);
@@ -89,6 +123,7 @@ public class EditionService {
         edition.setNumber(number);
         edition.setReleaseDate(releaseDate);
         edition.setFree(free);
+        edition.setPublished(published);
     }
 
     private void validateFreePrice(boolean free, Long price) {

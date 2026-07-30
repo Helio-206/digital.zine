@@ -92,6 +92,18 @@ class FlipbookPageControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "EDITOR")
+    void editorCanUpdatePageType() throws Exception {
+        when(flipbookService.updatePageType(eq(7L), eq(1), any()))
+                .thenReturn(new FlipbookPageSummary(1, "CAPA"));
+
+        mockMvc.perform(patch("/api/v1/editions/7/pages/1")
+                        .contentType("application/json")
+                        .content("{\"type\":\"CAPA\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     @WithMockUser(roles = "LEITOR")
     void readerCannotUpdatePageType() throws Exception {
         mockMvc.perform(patch("/api/v1/editions/7/pages/1")

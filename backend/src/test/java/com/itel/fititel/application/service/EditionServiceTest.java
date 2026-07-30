@@ -6,8 +6,14 @@ import com.itel.fititel.api.dto.edition.UpdateEditionRequest;
 import com.itel.fititel.application.exception.BusinessRuleException;
 import com.itel.fititel.application.exception.ResourceNotFoundException;
 import com.itel.fititel.domain.entity.Edition;
+import com.itel.fititel.domain.entity.EditionFlipbook;
+import com.itel.fititel.domain.entity.FlipbookPage;
 import com.itel.fititel.domain.entity.Magazine;
+import com.itel.fititel.domain.entity.PageType;
+import com.itel.fititel.domain.entity.ProcessingState;
+import com.itel.fititel.domain.repository.EditionFlipbookRepository;
 import com.itel.fititel.domain.repository.EditionRepository;
+import com.itel.fititel.domain.repository.FlipbookPageRepository;
 import com.itel.fititel.domain.repository.MagazineRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +44,12 @@ class EditionServiceTest {
     @Mock
     private ActivityLogService activityLogService;
 
+    @Mock
+    private EditionFlipbookRepository editionFlipbookRepository;
+
+    @Mock
+    private FlipbookPageRepository flipbookPageRepository;
+
     @InjectMocks
     private EditionService editionService;
 
@@ -52,7 +64,7 @@ class EditionServiceTest {
 
     private CreateEditionRequest createRequest(boolean free, long price) {
         return new CreateEditionRequest(1L, "Tema", "Lema", "Descricao", price, 5,
-                LocalDate.of(2026, 5, 1), free);
+                LocalDate.of(2026, 5, 1), free, false);
     }
 
     @Test
@@ -70,6 +82,7 @@ class EditionServiceTest {
         assertThat(response.magazineId()).isEqualTo(1L);
         assertThat(response.magazineName()).isEqualTo("FITITEL");
         assertThat(response.price()).isEqualTo(290000L);
+        assertThat(response.published()).isFalse();
         assertThat(response.coverUrl()).isNull();
     }
 
@@ -106,6 +119,59 @@ class EditionServiceTest {
     }
 
     @Test
+    void getById_returnsCoverUrl_whenFlipbookReadyWithCapaPage() {
+        Edition edition = new Edition();
+        edition.setId(10L);
+        edition.setMagazine(magazine);
+        when(editionRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(edition));
+
+        EditionFlipbook flipbook = new EditionFlipbook();
+        flipbook.setId(3L);
+        flipbook.setProcessingState(ProcessingState.PRONTO);
+        when(editionFlipbookRepository.findByEditionId(10L)).thenReturn(Optional.of(flipbook));
+
+        FlipbookPage capa = new FlipbookPage();
+        capa.setOrder(1);
+        capa.setType(PageType.CAPA);
+        when(flipbookPageRepository.findFirstByFlipbookIdAndTypeAndDeletedAtIsNullOrderByOrderAsc(3L, PageType.CAPA))
+                .thenReturn(Optional.of(capa));
+
+        EditionResponse response = editionService.getById(10L);
+
+        assertThat(response.coverUrl()).isEqualTo("/api/v1/editions/10/pages/1/image");
+    }
+
+    @Test
+    void getById_returnsNullCoverUrl_whenFlipbookNotReady() {
+        Edition edition = new Edition();
+        edition.setId(10L);
+        edition.setMagazine(magazine);
+        when(editionRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(edition));
+
+        EditionFlipbook flipbook = new EditionFlipbook();
+        flipbook.setId(3L);
+        flipbook.setProcessingState(ProcessingState.PROCESSANDO);
+        when(editionFlipbookRepository.findByEditionId(10L)).thenReturn(Optional.of(flipbook));
+
+        EditionResponse response = editionService.getById(10L);
+
+        assertThat(response.coverUrl()).isNull();
+    }
+
+    @Test
+    void getById_returnsNullCoverUrl_whenNoFlipbookYet() {
+        Edition edition = new Edition();
+        edition.setId(10L);
+        edition.setMagazine(magazine);
+        when(editionRepository.findByIdAndDeletedAtIsNull(10L)).thenReturn(Optional.of(edition));
+        when(editionFlipbookRepository.findByEditionId(10L)).thenReturn(Optional.empty());
+
+        EditionResponse response = editionService.getById(10L);
+
+        assertThat(response.coverUrl()).isNull();
+    }
+
+    @Test
     void update_shouldReassignMagazineAndFields() {
         Edition edition = new Edition();
         edition.setId(10L);
@@ -119,7 +185,7 @@ class EditionServiceTest {
         when(editionRepository.save(any(Edition.class))).thenAnswer(inv -> inv.getArgument(0));
 
         UpdateEditionRequest request = new UpdateEditionRequest(2L, "Novo Tema", null, null,
-                500L, 6, LocalDate.of(2026, 6, 1), false);
+                500L, 6, LocalDate.of(2026, 6, 1), false, true);
         EditionResponse response = editionService.update(10L, request);
 
         assertThat(response.theme()).isEqualTo("Novo Tema");

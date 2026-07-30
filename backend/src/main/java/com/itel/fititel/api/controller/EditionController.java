@@ -60,19 +60,19 @@ public class EditionController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','EDITOR')")
     public ResponseEntity<EditionResponse> create(@Valid @RequestBody CreateEditionRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(editionService.create(request));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','EDITOR')")
     public EditionResponse update(@PathVariable Long id, @Valid @RequestBody UpdateEditionRequest request) {
         return editionService.update(id, request);
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','EDITOR')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         editionService.delete(id);
         return ResponseEntity.noContent().build();
@@ -84,13 +84,13 @@ public class EditionController {
     }
 
     @PostMapping("/{id}/tags")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','EDITOR')")
     public ResponseEntity<TagsResponse> addTag(@PathVariable Long id, @Valid @RequestBody AddTagRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(tagService.addTag(id, request.tag()));
     }
 
     @DeleteMapping("/{id}/tags/{tag}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','EDITOR')")
     public ResponseEntity<Void> removeTag(@PathVariable Long id, @PathVariable String tag) {
         tagService.removeTag(id, tag);
         return ResponseEntity.noContent().build();
@@ -102,21 +102,21 @@ public class EditionController {
     }
 
     @PostMapping("/{id}/articles")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','EDITOR')")
     public ResponseEntity<ArticleResponse> createArticle(@PathVariable Long id,
                                                          @Valid @RequestBody CreateArticleRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(articleService.createArticle(id, request));
     }
 
     @PutMapping("/{id}/articles/{articleId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','EDITOR')")
     public ArticleResponse updateArticle(@PathVariable Long id, @PathVariable Long articleId,
                                          @Valid @RequestBody UpdateArticleRequest request) {
         return articleService.updateArticle(id, articleId, request);
     }
 
     @DeleteMapping("/{id}/articles/{articleId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','EDITOR')")
     public ResponseEntity<Void> deleteArticle(@PathVariable Long id, @PathVariable Long articleId) {
         articleService.deleteArticle(id, articleId);
         return ResponseEntity.noContent().build();

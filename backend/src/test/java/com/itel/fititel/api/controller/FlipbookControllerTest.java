@@ -102,6 +102,15 @@ class FlipbookControllerTest {
     }
 
     @Test
+    @WithMockUser(roles = "EDITOR")
+    void editorCanUpload() throws Exception {
+        when(flipbookProcessingService.startProcessing(eq(7L))).thenReturn(5L);
+
+        mockMvc.perform(multipart("/api/v1/editions/7/flipbook").file(pdf(new byte[]{1, 2, 3})))
+                .andExpect(status().isAccepted());
+    }
+
+    @Test
     @WithMockUser(roles = "ADMIN")
     void uploadWithEmptyFileReturns422() throws Exception {
         mockMvc.perform(multipart("/api/v1/editions/7/flipbook").file(pdf(new byte[0])))
