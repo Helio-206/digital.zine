@@ -11,7 +11,12 @@ public final class EditionMapper {
     private EditionMapper() {
     }
 
+    /** Maps without a cover image (used where the flipbook cover isn't resolved). */
     public static EditionResponse toResponse(Edition edition) {
+        return toResponse(edition, null);
+    }
+
+    public static EditionResponse toResponse(Edition edition, String coverUrl) {
         return new EditionResponse(
                 edition.getId(),
                 edition.getTheme(),
@@ -22,10 +27,10 @@ public final class EditionMapper {
                 edition.getNumber(),
                 edition.getReleaseDate(),
                 edition.isFree(),
+                edition.isPublished(),
                 edition.getMagazine() != null ? edition.getMagazine().getId() : null,
                 edition.getMagazine() != null ? edition.getMagazine().getName() : null,
-                // coverUrl is served from the flipbook CAPA page once the flipbook exists (issue #14+)
-                null
+                coverUrl
         );
     }
 }

@@ -50,7 +50,7 @@ public class FlipbookPageController {
     }
 
     @PatchMapping("/{order}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','EDITOR')")
     public FlipbookPageSummary updateType(@PathVariable Long editionId,
                                           @PathVariable int order,
                                           @Valid @RequestBody UpdatePageTypeRequest request) {

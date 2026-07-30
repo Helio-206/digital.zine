@@ -44,7 +44,7 @@ public class FlipbookController {
      * Returns 202 immediately; the client polls the GET endpoint for the state.
      */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','EDITOR')")
     public ResponseEntity<FlipbookUploadResponse> upload(@PathVariable Long editionId,
                                                          @RequestParam("pdf") MultipartFile pdf) throws IOException {
         if (pdf.isEmpty()) {

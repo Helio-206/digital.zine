@@ -68,6 +68,10 @@ public class Edition {
     @Builder.Default
     private boolean free = false;
 
+    @Column(name = "publicado", nullable = false)
+    @Builder.Default
+    private boolean published = false;
+
     @Column(name = "criado_em", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
