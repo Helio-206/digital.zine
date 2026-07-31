@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
@@ -10,13 +10,17 @@ const Login = () => {
   const [error, setError] = useState('')
   const [touched, setTouched] = useState({ email: false, password: false })
   const [submitting, setSubmitting] = useState(false)
+  const redirected = useRef(false)
 
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [])
 
   useEffect(() => {
-    if (user) navigate('/library', { replace: true })
+    if (user && !redirected.current) {
+      redirected.current = true
+      navigate('/library', { replace: true })
+    }
   }, [user, navigate])
 
   const handleSubmit = async (e: React.FormEvent) => {

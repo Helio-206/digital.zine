@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { useNavigate, Navigate } from 'react-router-dom'
+import { useState, useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 
 const AdminLogin = () => {
@@ -10,15 +10,19 @@ const AdminLogin = () => {
   const [error, setError] = useState('')
   const [touched, setTouched] = useState({ email: false, password: false })
   const [submitting, setSubmitting] = useState(false)
+  const redirected = useRef(false)
 
   useEffect(() => {
     document.body.style.background = '#0B1120'
     return () => { document.body.style.background = '' }
   }, [])
 
-  if (user && (user.role === 'admin' || user.role === 'editor')) {
-    return <Navigate to="/admin" replace />
-  }
+  useEffect(() => {
+    if (user && (user.role === 'admin' || user.role === 'editor') && !redirected.current) {
+      redirected.current = true
+      navigate('/admin', { replace: true })
+    }
+  }, [user, navigate])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

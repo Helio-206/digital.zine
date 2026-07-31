@@ -153,17 +153,9 @@ const App = () => {
           <Route path="/library" element={<ReaderRoute><ReaderLayout /></ReaderRoute>}>
             <Route index element={<Library />} />
           </Route>
-          <Route path="*" element={
-            <>
-              <Header />
-              <Routes>
-                <Route path="/" element={<Home />} />
-                <Route path="/edition/:id" element={<EditionDetails />} />
-                <Route path="/edition/:id/flipbook" element={<FlipbookViewer />} />
-              </Routes>
-              <Footer />
-            </>
-          } />
+          <Route path="/" element={<><Header /><Home /><Footer /></>} />
+          <Route path="/edition/:id" element={<><Header /><EditionDetails /><Footer /></>} />
+          <Route path="/edition/:id/flipbook" element={<FlipbookViewer />} />
         </Routes>
       </Router>
     </AuthProvider>
