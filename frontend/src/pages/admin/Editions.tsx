@@ -75,7 +75,7 @@ const Editions = () => {
                     <span className="ad-table__mono">{ed.price}</span>
                   )}
                 </td>
-                <td><span className={`ad-badge ${ed.status === 'published' ? 'ad-badge--success' : 'ad-badge--warning'}`}>{ed.status === 'published' ? 'Publicado' : 'Rascunho'}</span></td>
+                <td><span className={`ad-badge ${ed.published ? 'ad-badge--success' : 'ad-badge--warning'}`}>{ed.published ? 'Publicado' : 'Rascunho'}</span></td>
                 <td className="ad-table__actions">
                   <button className="ad-btn-sm" onClick={() => navigate(`/admin/editions/${ed.id}`)}>
                     Ver

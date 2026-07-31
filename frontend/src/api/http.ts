@@ -2,6 +2,15 @@ import { getToken, clearSession } from './session'
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api/v1'
 
+export function resolveApiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path
+  try {
+    return `${new URL(BASE_URL).origin}${path}`
+  } catch {
+    return path
+  }
+}
+
 export interface ApiErrorData {
   status: number
   error: string

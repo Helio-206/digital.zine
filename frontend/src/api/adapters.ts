@@ -1,4 +1,5 @@
 import type { Edition, Article, FlipbookData, FlipbookPage } from '../types'
+import { resolveApiUrl } from './http'
 
 const MONTHS = [
   'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -19,23 +20,23 @@ export function formatDateLabel(isoStr: string | null | undefined): string | nul
 
 export function adaptEdition(backendEdition: Record<string, unknown> | null | undefined): Edition | null {
   if (!backendEdition) return null
+  const rawCover = backendEdition.coverUrl as string
   return {
     id: backendEdition.id as number,
     vol: backendEdition.number as number,
     title: backendEdition.theme as string,
     subtitle: (backendEdition.tagline as string) || '',
     description: (backendEdition.description as string) || '',
-    cover: (backendEdition.coverUrl as string) || '/images/placeholder.png',
+    cover: rawCover ? resolveApiUrl(rawCover) : '/images/placeholder.png',
     date: formatDateLabel(backendEdition.releaseDate as string),
     dateIso: backendEdition.releaseDate as string,
     pages: (backendEdition.pageCount as number) || 0,
     price: formatPrice(backendEdition.price as number),
     isFree: !!(backendEdition.free as boolean),
+    published: !!(backendEdition.published as boolean),
     magazineId: backendEdition.magazineId as number,
     magazineName: backendEdition.magazineName as string,
     tags: (backendEdition.tags as string[]) || [],
-    overview: (backendEdition.description as string) || '',
-    status: 'published',
   }
 }
 

@@ -19,11 +19,10 @@ export interface Edition {
   pages: number
   price: string | null
   isFree: boolean
+  published: boolean
   magazineId: number
   magazineName: string
   tags: string[]
-  overview: string
-  status: string
   relatedEditions?: number[]
   technicalMd?: string
 }

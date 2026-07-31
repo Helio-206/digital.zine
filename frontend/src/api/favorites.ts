@@ -10,8 +10,8 @@ interface ListParams {
 export async function list(params: ListParams = {}): Promise<{ data: Edition[]; meta: { total: number; limit: number; offset: number } }> {
   const { page = 0, size = 20 } = params
   const query = new URLSearchParams()
-  query.set('pageable.page', String(page))
-  query.set('pageable.size', String(size))
+  query.set('page', String(page))
+  query.set('size', String(size))
   const raw = await apiFetch(`/users/me/favorites?${query.toString()}`)
   return adaptEditionPage(raw as Record<string, unknown>)
 }

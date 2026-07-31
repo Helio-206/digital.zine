@@ -14,12 +14,12 @@ interface ListParams {
 export async function list(params: ListParams = {}): Promise<{ data: Edition[]; meta: { total: number; limit: number; offset: number } }> {
   const { magazineId, free, year, page = 0, size = 20, sort } = params
   const query = new URLSearchParams()
-  query.set('pageable.page', String(page))
-  query.set('pageable.size', String(size))
+  query.set('page', String(page))
+  query.set('size', String(size))
   if (magazineId != null) query.set('magazineId', String(magazineId))
   if (free != null) query.set('free', String(free))
   if (year != null) query.set('year', String(year))
-  if (sort) query.set('pageable.sort', sort)
+  if (sort) query.set('sort', sort)
   const raw = await apiFetch(`/editions?${query.toString()}`)
   return adaptEditionPage(raw as Record<string, unknown>)
 }

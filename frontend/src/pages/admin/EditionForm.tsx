@@ -18,6 +18,7 @@ interface EditionFormState {
   releaseDate: string
   price: number
   free: boolean
+  published: boolean
   magazineId: string
 }
 
@@ -29,6 +30,7 @@ const EMPTY_FORM: EditionFormState = {
   releaseDate: '',
   price: 0,
   free: false,
+  published: false,
   magazineId: '',
 }
 
@@ -67,6 +69,7 @@ const EditionForm = () => {
             releaseDate: ed.dateIso || '',
             price: parseFloat(String(ed.price || '0').replace(/[^0-9]/g, '')) || 0,
             free: ed.isFree || false,
+            published: ed.published,
             magazineId: String(ed.magazineId || ''),
           })
           setArticles(arts.map((a: { title: string; desc: string; page: number }) => ({ title: a.title, desc: a.desc, page: a.page })))
@@ -110,6 +113,7 @@ const EditionForm = () => {
         releaseDate: form.releaseDate || undefined,
         price: form.price,
         free: form.free,
+        published: form.published,
       }
 
       let editionId: number
@@ -232,12 +236,19 @@ const EditionForm = () => {
           <textarea className="ad-form__textarea" value={form.description} onChange={(e) => set('description', e.target.value)} placeholder="Breve descricao" rows={3} />
         </div>
 
-        <div className="ad-form__grid">
+        <div className="ad-form__grid ad-form__grid--2">
           <div className="ad-form__field">
             <label className="ad-form__label">Gratuita ou Paga?</label>
             <div className="ad-toggle">
               <button type="button" className={`ad-toggle__btn ${form.free ? 'ad-toggle__btn--active' : ''}`} onClick={() => set('free', true)}>Gratuita</button>
               <button type="button" className={`ad-toggle__btn ${!form.free ? 'ad-toggle__btn--active' : ''}`} onClick={() => { set('free', false); if (form.price === 0) set('price', 1000) }}>Paga</button>
+            </div>
+          </div>
+          <div className="ad-form__field">
+            <label className="ad-form__label">Estado</label>
+            <div className="ad-toggle">
+              <button type="button" className={`ad-toggle__btn ${form.published ? 'ad-toggle__btn--active' : ''}`} onClick={() => set('published', true)}>Publicado</button>
+              <button type="button" className={`ad-toggle__btn ${!form.published ? 'ad-toggle__btn--active' : ''}`} onClick={() => set('published', false)}>Rascunho</button>
             </div>
           </div>
         </div>
