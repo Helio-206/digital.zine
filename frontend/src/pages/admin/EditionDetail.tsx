@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import * as editionsApi from '../../api/editions'
-import type { Edition, Article } from '../../types'
+import * as flipbookApi from '../../api/flipbook'
+import type { Edition, Article, FlipbookData } from '../../types'
 
 const EditionDetail = () => {
   const { id } = useParams()
@@ -10,6 +11,10 @@ const EditionDetail = () => {
   const [articles, setArticles] = useState<Article[]>([])
   const [tags, setTags] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
+  const [flipbook, setFlipbook] = useState<FlipbookData | null | undefined>(undefined)
+  const [uploading, setUploading] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const numId = Number(id)
 
@@ -18,14 +23,16 @@ const EditionDetail = () => {
     const fetchData = async () => {
       setLoading(true)
       try {
-        const [ed, arts, tgs] = await Promise.all([
+        const [ed, arts, tgs, fb] = await Promise.all([
           editionsApi.getById(numId),
           editionsApi.listArticles(numId).catch(() => []),
           editionsApi.listTags(numId).catch(() => []),
+          flipbookApi.get(numId).catch(() => null),
         ])
         setEdition(ed)
         setArticles(arts)
         setTags(tgs)
+        setFlipbook(fb)
       } catch {
         setEdition(null)
       } finally {
@@ -34,6 +41,45 @@ const EditionDetail = () => {
     }
     fetchData()
   }, [numId])
+
+  useEffect(() => {
+    if (flipbook?.processingState !== 'PROCESSANDO') {
+      if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null }
+      return
+    }
+    pollRef.current = setInterval(async () => {
+      try {
+        const fb = await flipbookApi.get(numId)
+        setFlipbook(fb)
+        if (fb?.processingState !== 'PROCESSANDO') {
+          if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null }
+        }
+      } catch {
+        if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null }
+      }
+    }, 3000)
+    return () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null } }
+  }, [flipbook?.processingState, numId])
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      alert('Apenas ficheiros PDF são permitidos.')
+      return
+    }
+    setUploading(true)
+    try {
+      await flipbookApi.uploadPdf(numId, file)
+      const fb = await flipbookApi.get(numId)
+      setFlipbook(fb)
+    } catch {
+      alert('Erro ao fazer upload do PDF.')
+    } finally {
+      setUploading(false)
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
 
   if (loading) {
     return (
@@ -77,7 +123,7 @@ const EditionDetail = () => {
           <div className="ad-detail__grid">
             <div className="ad-detail__block">
               <span className="ad-detail__block-key">Estado</span>
-              <span className={`ad-badge ad-badge--success`}>Publicado</span>
+              <span className={`ad-badge ${edition.published ? 'ad-badge--success' : 'ad-badge--warning'}`}>{edition.published ? 'Publicado' : 'Rascunho'}</span>
             </div>
             <div className="ad-detail__block">
               <span className="ad-detail__block-key">Preco</span>
@@ -102,13 +148,6 @@ const EditionDetail = () => {
           <div className="ad-detail__section">
             <h3 className="ad-detail__section-title">Descricao</h3>
             <p className="ad-detail__text">{edition.description}</p>
-          </div>
-        )}
-
-        {edition.overview && (
-          <div className="ad-detail__section">
-            <h3 className="ad-detail__section-title">Visao Geral</h3>
-            <p className="ad-detail__text">{edition.overview}</p>
           </div>
         )}
 
@@ -138,6 +177,42 @@ const EditionDetail = () => {
               </div>
             ))}
           </div>
+        </div>
+
+        <div className="ad-detail__section">
+          <h3 className="ad-detail__section-title">Flipbook</h3>
+          {flipbook === undefined ? null : flipbook === null ? (
+            <div className="ad-detail__text">
+              <p style={{ color: 'var(--text-tertiary)', marginBottom: '12px' }}>Nenhum flipbook carregado.</p>
+              <input ref={fileRef} type="file" accept=".pdf" onChange={handleUpload} hidden />
+              <button className="ad-btn ad-btn--primary" onClick={() => fileRef.current?.click()} disabled={uploading}>
+                {uploading ? 'A enviar...' : 'Carregar PDF'}
+              </button>
+            </div>
+          ) : flipbook.processingState === 'PROCESSANDO' ? (
+            <div className="ad-detail__text">
+              <span className="ad-badge ad-badge--warning">Processando</span>
+              <p style={{ marginTop: '8px', color: 'var(--text-tertiary)' }}>A converter páginas...</p>
+            </div>
+          ) : flipbook.processingState === 'PRONTO' ? (
+            <div className="ad-detail__text">
+              <span className="ad-badge ad-badge--success">Pronto</span>
+              <p style={{ marginTop: '8px' }}>{flipbook.pages.length} página(s) gerada(s).</p>
+              <input ref={fileRef} type="file" accept=".pdf" onChange={handleUpload} hidden />
+              <button className="ad-btn" style={{ marginTop: '12px' }} onClick={() => fileRef.current?.click()} disabled={uploading}>
+                {uploading ? 'A enviar...' : 'Substituir PDF'}
+              </button>
+            </div>
+          ) : (
+            <div className="ad-detail__text">
+              <span className="ad-badge ad-badge--danger">Falhou</span>
+              <p style={{ color: 'var(--text-tertiary)', marginTop: '8px' }}>O processamento do PDF falhou.</p>
+              <input ref={fileRef} type="file" accept=".pdf" onChange={handleUpload} hidden />
+              <button className="ad-btn" style={{ marginTop: '12px' }} onClick={() => fileRef.current?.click()} disabled={uploading}>
+                {uploading ? 'A enviar...' : 'Tentar novamente'}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
