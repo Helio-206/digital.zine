@@ -25,11 +25,10 @@ const AdminLayout = () => {
   return (
     <div className="ad-layout">
       <aside className="ad-sidebar">
-        <div className="ad-sidebar__header">
+        <div className="ad-sidebar__brand">
           <Link to="/admin" className="ad-sidebar__logo">FITITEL</Link>
           <span className="ad-sidebar__role">
             {role === 'admin' ? 'Admin' : 'Editor'}
-            <span className="ad-sidebar__status" />
           </span>
         </div>
         <nav className="ad-sidebar__nav">
@@ -39,9 +38,9 @@ const AdminLayout = () => {
               <Link
                 key={link.to}
                 to={link.to}
-                className={`ad-nav-link ${isActive ? 'ad-nav-link--active' : ''}`}
+                className={`ad-sidebar__link ${isActive ? 'ad-sidebar__link--active' : ''}`}
               >
-                <span className="ad-nav-link__icon">{link.icon}</span>
+                <span className="ad-sidebar__icon">{link.icon}</span>
                 {link.label}
               </Link>
             )
@@ -49,12 +48,13 @@ const AdminLayout = () => {
         </nav>
         <div className="ad-sidebar__footer">
           <span className="ad-sidebar__user">
-            {user?.name || 'Utilizador'} <span className="ad-sidebar__user-role">({role})</span>
+            <span className="ad-sidebar__user-name">{user?.name || 'Utilizador'}</span>
+            <span className="ad-sidebar__user-role">{role}</span>
           </span>
           <Link to="/" className="ad-sidebar__logout">Sair</Link>
         </div>
       </aside>
-      <main className="ad-main">
+      <main className="ad-content">
         <Outlet />
       </main>
     </div>
