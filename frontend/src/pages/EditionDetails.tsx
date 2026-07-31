@@ -1,8 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { addPurchase, hasPurchased } from "../data/mockPurchases";
-import { isFavorited } from "../data/mockFavorites";
 import * as editionsApi from "../api/editions";
 import * as favoritesApi from "../api/favorites";
 import type { Edition, Article } from "../types";
@@ -51,8 +49,10 @@ const EditionDetails = () => {
   const [activeTab, setActiveTab] = useState("description");
   const [edition, setEdition] = useState<Edition | null>(null);
   const [articles, setArticles] = useState<Article[]>([]);
+  const [tags, setTags] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [isFav, setIsFav] = useState(false);
+  const [favLoading, setFavLoading] = useState(false);
 
   const numId = Number(id);
 
@@ -62,12 +62,14 @@ const EditionDetails = () => {
     const fetchData = async () => {
       setLoading(true);
       try {
-        const [ed, arts] = await Promise.all([
+        const [ed, arts, tgs] = await Promise.all([
           editionsApi.getById(numId),
           editionsApi.listArticles(numId).catch(() => [] as Article[]),
+          editionsApi.listTags(numId).catch(() => [] as string[]),
         ]);
         setEdition(ed);
         setArticles(arts);
+        setTags(tgs);
       } catch {
         setEdition(null);
         setArticles([]);
@@ -77,6 +79,10 @@ const EditionDetails = () => {
     };
 
     fetchData();
+  }, [id, numId]);
+
+  useEffect(() => {
+    if (loading) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -90,33 +96,37 @@ const EditionDetails = () => {
     );
     document.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [id, numId]);
+  }, [id, numId, loading]);
 
   useEffect(() => {
     if (!user || user.role !== "reader") return;
-    setIsFav(isFavorited(user.readerId!, numId));
+    favoritesApi.list({ page: 0, size: 200 }).then((res) => {
+      setIsFav(res.data.some((e) => e.id === numId));
+    }).catch(() => {});
   }, [user, numId]);
 
-  const bought = user?.role === "reader" ? hasPurchased(user.readerId!, numId) : false;
-  const canAccessFlipbook = edition?.isFree || bought;
+  const canAccessFlipbook = edition?.isFree !== false;
 
   const handlePurchase = () => {
-    if (!user || user.role !== "reader") return;
-    addPurchase(user.readerId!, numId);
-    window.location.reload();
+    if (!user) return;
+    alert('Sistema de pagamento será implementado em breve.');
   };
 
   const handleToggleFav = async () => {
     if (!user || user.role !== "reader") return;
+    setFavLoading(true);
     try {
       if (isFav) {
         await favoritesApi.remove(numId);
+        setIsFav(false);
       } else {
         await favoritesApi.add(numId);
+        setIsFav(true);
       }
-      setIsFav(!isFav);
     } catch {
       // silently fail
+    } finally {
+      setFavLoading(false);
     }
   };
 
@@ -184,18 +194,19 @@ const EditionDetails = () => {
           </div>
 
           <div className="ed-hero__info-col reveal reveal-delay-1">
-            <span className="ed-hero__label">Edição Passada</span>
             <h1 className="ed-hero__title">
               {edition.subtitle || edition.title}
               <span className="log-cursor">_</span>
             </h1>
             <p className="ed-hero__desc">{edition.description}</p>
 
-            <div className="ed-hero__tags">
-              {(edition.tags || []).map((tag, i) => (
-                <span key={i} className="ed-hero__tag">{tag}</span>
-              ))}
-            </div>
+            {tags.length > 0 && (
+              <div className="ed-hero__tags">
+                {tags.map((tag, i) => (
+                  <span key={i} className="ed-hero__tag">{tag}</span>
+                ))}
+              </div>
+            )}
 
             <div className="ed-hero__data-grid">
               <div className="ed-hero__data-item">
@@ -213,20 +224,25 @@ const EditionDetails = () => {
             </div>
 
             <div className="ed-hero__actions">
-              {canAccessFlipbook ? (
+              {canAccessFlipbook && user ? (
                 <Link to={`/edition/${id}/flipbook`} className="btn btn--primary ed-hero__btn-flip">
                   <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 016.5 17H20" /><path d="M4 4.5A2.5 2.5 0 016.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15z" /></svg>
                   Ler edição em Flipbook
                 </Link>
-              ) : user?.role === "reader" && !bought ? (
+              ) : user && !edition.isFree ? (
                 <button onClick={handlePurchase} className="btn btn--primary ed-hero__btn-flip">
                   <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M12 5v14m-7-7h14" /></svg>
                   Comprar — {edition.price}
                 </button>
-              ) : (
+              ) : canAccessFlipbook ? (
                 <Link to={`/edition/${id}/flipbook`} className="btn btn--primary ed-hero__btn-flip">
                   <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 016.5 17H20" /><path d="M4 4.5A2.5 2.5 0 016.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15z" /></svg>
                   Ler edição em Flipbook
+                </Link>
+              ) : (
+                <Link to="/login" className="btn btn--primary ed-hero__btn-flip">
+                  <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M12 5v14m-7-7h14" /></svg>
+                  Entrar para comprar
                 </Link>
               )}
               <a href="#summary" className="btn btn--secondary ed-hero__btn-summary">
@@ -234,16 +250,19 @@ const EditionDetails = () => {
                 Ver sumário
               </a>
               {user?.role === "reader" && (
-                <button onClick={handleToggleFav} className={`btn ed-hero__btn-fav ${isFav ? "ed-hero__btn-fav--active" : ""}`} title={isFav ? "Remover dos favoritos" : "Adicionar aos favoritos"}>
+                <button onClick={handleToggleFav} disabled={favLoading} className={`btn ed-hero__btn-fav ${isFav ? "ed-hero__btn-fav--active" : ""}`} title={isFav ? "Remover dos favoritos" : "Adicionar aos favoritos"}>
                   <svg width="18" height="18" fill={isFav ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
                 </button>
               )}
               <div className="ed-hero__price">
-                <span className="ed-hero__price-old">{edition.price}</span>
-                {edition.isFree && <span className="ed-hero__price-free">GRÁTIS</span>}
+                {edition.isFree ? (
+                  <span className="ed-hero__price-free">GRÁTIS</span>
+                ) : (
+                  <span className="ed-hero__price-old">{edition.price}</span>
+                )}
               </div>
             </div>
-            {!edition.isFree && !bought && user?.role !== "reader" && (
+            {!edition.isFree && !user && (
               <p className="ed-hero__price-note">Faça login para comprar esta edição.</p>
             )}
           </div>
@@ -262,7 +281,7 @@ const EditionDetails = () => {
             {activeTab === "description" && (
               <div className="ed-tab-panel reveal">
                 <h3 className="ed-tab-panel__title">O que você encontra nesta edição</h3>
-                <p className="ed-tab-panel__text">{edition.overview || edition.description}</p>
+                <p className="ed-tab-panel__text">{edition.description}</p>
                 {articles.length > 0 && (
                   <>
                     <h4 className="ed-tab-panel__subtitle">Principais artigos</h4>
@@ -324,10 +343,14 @@ const EditionDetails = () => {
               </div>
               <p className="ed-sidebar__widget-text">Experimente a leitura interativa, com páginas que viram como uma revista física.</p>
               <img src={edition.cover} alt={edition.title} className="ed-sidebar__widget-cover" />
-              {canAccessFlipbook ? (
+              {canAccessFlipbook && user ? (
+                <Link to={`/edition/${id}/flipbook`} className="btn btn--primary ed-sidebar__widget-btn">Abrir Flipbook da revista</Link>
+              ) : user && !edition.isFree ? (
+                <button onClick={handlePurchase} className="btn btn--primary ed-sidebar__widget-btn">Comprar — {edition.price}</button>
+              ) : canAccessFlipbook ? (
                 <Link to={`/edition/${id}/flipbook`} className="btn btn--primary ed-sidebar__widget-btn">Abrir Flipbook da revista</Link>
               ) : (
-                <button onClick={handlePurchase} className="btn btn--primary ed-sidebar__widget-btn">Comprar — {edition.price}</button>
+                <Link to="/login" className="btn btn--primary ed-sidebar__widget-btn">Entrar para comprar</Link>
               )}
               <p className="ed-sidebar__widget-note">Leia no navegador sem precisar fazer download de nenhum ficheiro.</p>
             </div>
