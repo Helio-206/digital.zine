@@ -5,44 +5,6 @@ import * as editionsApi from "../api/editions";
 import * as favoritesApi from "../api/favorites";
 import type { Edition, Article } from "../types";
 
-const renderMarkdown = (md: string) => {
-  if (!md) return ""
-  let html = md
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-  const lines = html.split("\n")
-  const out: string[] = []
-  let inList = false
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]
-    if (/^### (.+)/.test(line)) {
-      if (inList) { out.push("</ul>"); inList = false }
-      out.push(`<h4>${line.replace(/^### /, "")}</h4>`)
-    } else if (/^## (.+)/.test(line)) {
-      if (inList) { out.push("</ul>"); inList = false }
-      out.push(`<h3>${line.replace(/^## /, "")}</h3>`)
-    } else if (/^# (.+)/.test(line)) {
-      if (inList) { out.push("</ul>"); inList = false }
-      out.push(`<h2>${line.replace(/^# /, "")}</h2>`)
-    } else if (/^-{3,}$/.test(line)) {
-      if (inList) { out.push("</ul>"); inList = false }
-      out.push("<hr>")
-    } else if (/^[-*] (.+)/.test(line)) {
-      if (!inList) { out.push("<ul>"); inList = true }
-      out.push(`<li>${line.replace(/^[-*] /, "")}</li>`)
-    } else if (/^\s*$/.test(line)) {
-      if (inList) { out.push("</ul>"); inList = false }
-    } else {
-      if (inList) { out.push("</ul>"); inList = false }
-      const processed = line.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-      out.push(`<p>${processed}</p>`)
-    }
-  }
-  if (inList) out.push("</ul>")
-  return out.join("\n")
-}
-
 const EditionDetails = () => {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
@@ -133,19 +95,53 @@ const EditionDetails = () => {
   if (loading) {
     return (
       <main className="ed">
-        <div className="container ed__not-found">
-          <div className="system-log" style={{ maxWidth: 600, margin: "120px auto" }}>
-            <div className="system-log__header">
-              <span className="system-log__prompt">user@fittel:~$</span>
-              <span className="system-log__cmd">fetch --id={id}</span>
+        <section className="ed-hero">
+          <div className="ed-hero__inner container">
+            <div className="ed-hero__cover-col">
+              <div className="skeleton skeleton--cover" />
             </div>
-            <div className="system-log__body">
-              <p style={{ color: "var(--text-tertiary)", fontFamily: "var(--font-mono)", fontSize: "0.9rem" }}>
-                [LOADING] A carregar edição...
-              </p>
+            <div className="ed-hero__info-col">
+              <div className="skeleton skeleton--title" />
+              <div className="skeleton skeleton--text" />
+              <div className="skeleton skeleton--text-sm" />
+              <div className="skeleton skeleton--text-sm" />
+              <div className="ed-hero__data-grid">
+                <div className="ed-hero__data-item">
+                  <div className="skeleton skeleton--text-sm" />
+                  <div className="skeleton skeleton--text" />
+                </div>
+                <div className="ed-hero__data-item">
+                  <div className="skeleton skeleton--text-sm" />
+                  <div className="skeleton skeleton--text" />
+                </div>
+                <div className="ed-hero__data-item">
+                  <div className="skeleton skeleton--text-sm" />
+                  <div className="skeleton skeleton--text" />
+                </div>
+              </div>
+              <div className="ed-hero__actions">
+                <div className="skeleton skeleton--btn" />
+                <div className="skeleton skeleton--btn" />
+              </div>
             </div>
           </div>
-        </div>
+        </section>
+        <section className="ed-content">
+          <div className="ed-content__inner container">
+            <div className="ed-tabs">
+              <div className="skeleton skeleton--tab" />
+              <div className="skeleton skeleton--tab" />
+              <div className="skeleton skeleton--tab" />
+            </div>
+            <div className="ed-tab-panel">
+              <div className="skeleton skeleton--text" />
+              <div className="skeleton skeleton--text" />
+              <div className="skeleton skeleton--text-sm" />
+              <div className="skeleton skeleton--card" />
+              <div className="skeleton skeleton--card" />
+            </div>
+          </div>
+        </section>
       </main>
     );
   }
@@ -245,10 +241,6 @@ const EditionDetails = () => {
                   Entrar para comprar
                 </Link>
               )}
-              <a href="#summary" className="btn btn--secondary ed-hero__btn-summary">
-                <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" /><rect x="9" y="3" width="6" height="4" rx="2" /></svg>
-                Ver sumário
-              </a>
               {user?.role === "reader" && (
                 <button onClick={handleToggleFav} disabled={favLoading} className={`btn ed-hero__btn-fav ${isFav ? "ed-hero__btn-fav--active" : ""}`} title={isFav ? "Remover dos favoritos" : "Adicionar aos favoritos"}>
                   <svg width="18" height="18" fill={isFav ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
@@ -275,62 +267,33 @@ const EditionDetails = () => {
             <div className="ed-tabs reveal">
               <button className={`ed-tabs__tab ${activeTab === "description" ? "ed-tabs__tab--active" : ""}`} onClick={() => setActiveTab("description")}>Descrição</button>
               <button className={`ed-tabs__tab ${activeTab === "index" ? "ed-tabs__tab--active" : ""}`} onClick={() => setActiveTab("index")}>Índice</button>
-              <button className={`ed-tabs__tab ${activeTab === "technical" ? "ed-tabs__tab--active" : ""}`} onClick={() => setActiveTab("technical")}>Detalhes técnicos</button>
             </div>
 
             {activeTab === "description" && (
-              <div className="ed-tab-panel reveal">
+              <div className="ed-tab-panel">
                 <h3 className="ed-tab-panel__title">O que você encontra nesta edição</h3>
                 <p className="ed-tab-panel__text">{edition.description}</p>
-                {articles.length > 0 && (
-                  <>
-                    <h4 className="ed-tab-panel__subtitle">Principais artigos</h4>
-                    <div className="ed-articles-log">
-                      {articles.map((article, i) => (
-                        <div key={article.id ?? i} className="ed-article-row">
-                          <div className="ed-article-row__info">
-                            <span className="ed-article-row__title">{article.title}</span>
-                            <span className="ed-article-row__desc">{article.desc}</span>
-                          </div>
-                          <span className="ed-article-row__page">Pág. {article.page}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                )}
               </div>
             )}
 
             {activeTab === "index" && (
-              <div className="ed-tab-panel reveal">
-                <div className="system-log" style={{ marginTop: 0 }}>
-                  <div className="system-log__header">
-                    <span className="system-log__prompt">user@fittel:~$</span>
-                    <span className="system-log__cmd">cat index.log --vol={edition.vol}</span>
-                  </div>
-                  <div className="system-log__body">
+              <div className="ed-tab-panel">
+                <h3 className="ed-tab-panel__title">Índice da edição</h3>
+                {articles.length > 0 ? (
+                  <ol className="ed-index-list">
                     {articles.map((article, i) => (
-                      <div key={article.id ?? i} className="system-log__entry">
-                        <div className="system-log__meta">
-                          <span className="log-timestamp">[PAGE_{String(article.page).padStart(3, "0")}]</span>
-                          <span className="log-status log-status--success">READY</span>
+                      <li key={article.id ?? i} className="ed-index-list__item">
+                        <div className="ed-index-list__info">
+                          <span className="ed-index-list__title">{article.title}</span>
+                          <span className="ed-index-list__desc">{article.desc}</span>
                         </div>
-                        <div className="system-log__content">
-                          <h3 className="log-title">{article.title}</h3>
-                          <p className="log-excerpt">{article.desc}</p>
-                        </div>
-                      </div>
+                        <span className="ed-index-list__page">Pág. {article.page}</span>
+                      </li>
                     ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {activeTab === "technical" && (
-              <div className="ed-tab-panel reveal">
-                <div className="ed-tech-md"
-                  dangerouslySetInnerHTML={{ __html: renderMarkdown(edition.technicalMd || '') }}
-                />
+                  </ol>
+                ) : (
+                  <p className="ed-tab-panel__text">Sem artigos indexados nesta edição.</p>
+                )}
               </div>
             )}
           </div>
