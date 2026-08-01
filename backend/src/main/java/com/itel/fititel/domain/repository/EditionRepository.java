@@ -34,4 +34,20 @@ public interface EditionRepository extends JpaRepository<Edition, Long> {
                          @Param("startOfYear") LocalDate startOfYear,
                          @Param("endOfYear") LocalDate endOfYear,
                          Pageable pageable);
+
+    @Query("""
+            SELECT e FROM Edition e
+            WHERE e.deletedAt IS NULL AND e.published = true
+              AND (:magazineId IS NULL OR e.magazine.id = :magazineId)
+              AND (:free IS NULL OR e.free = :free)
+              AND (:startOfYear IS NULL OR e.releaseDate >= :startOfYear)
+              AND (:endOfYear IS NULL OR e.releaseDate <= :endOfYear)
+            """)
+    Page<Edition> searchPublished(@Param("magazineId") Long magazineId,
+                                  @Param("free") Boolean free,
+                                  @Param("startOfYear") LocalDate startOfYear,
+                                  @Param("endOfYear") LocalDate endOfYear,
+                                  Pageable pageable);
+
+    Optional<Edition> findByIdAndPublishedTrueAndDeletedAtIsNull(Long id);
 }

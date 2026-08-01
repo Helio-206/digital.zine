@@ -2,6 +2,9 @@ package com.itel.fititel.application.service;
 
 import com.itel.fititel.domain.entity.Edition;
 import com.itel.fititel.domain.entity.PageType;
+import com.itel.fititel.domain.entity.PaymentStatus;
+import com.itel.fititel.domain.repository.PaymentRepository;
+import com.itel.fititel.domain.repository.UserRepository;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -17,6 +20,14 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class ContentAccessService {
+
+    private final UserRepository userRepository;
+    private final PaymentRepository paymentRepository;
+
+    public ContentAccessService(UserRepository userRepository, PaymentRepository paymentRepository) {
+        this.userRepository = userRepository;
+        this.paymentRepository = paymentRepository;
+    }
 
     public boolean canAccess(Authentication authentication, Edition edition, PageType pageType) {
         if (isAdmin(authentication)) {
@@ -45,11 +56,16 @@ public class ContentAccessService {
     /**
      * Whether the caller has paid access to this (paid) edition's content.
      *
-     * <p>TODO(#14): payments are deferred, so the paywall is currently INACTIVE
-     * and paid content is granted to everyone. When the payment domain lands,
-     * replace this with a check for a {@code PAGO} payment for this user+edition.
+     * Only a persisted, confirmed payment grants access. Unknown, anonymous or
+     * soft-deleted users fail closed.
      */
     private boolean hasPaidAccess(Authentication authentication, Edition edition) {
-        return true;
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return false;
+        }
+        return userRepository.findByEmailAndDeletedAtIsNull(authentication.getName())
+                .map(user -> paymentRepository.existsByUserIdAndEditionIdAndStatus(
+                        user.getId(), edition.getId(), PaymentStatus.PAGO))
+                .orElse(false);
     }
 }

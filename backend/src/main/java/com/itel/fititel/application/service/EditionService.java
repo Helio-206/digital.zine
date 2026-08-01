@@ -8,6 +8,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.core.Authentication;
 
 import com.itel.fititel.api.dto.edition.CreateEditionRequest;
 import com.itel.fititel.api.dto.edition.EditionResponse;
@@ -67,8 +68,29 @@ public class EditionService {
     }
 
     @Transactional(readOnly = true)
+    public Page<EditionResponse> listVisible(Long magazineId, Boolean free, Integer year, Pageable pageable,
+                                             Authentication authentication) {
+        if (isContentManager(authentication)) {
+            return list(magazineId, free, year, pageable);
+        }
+        LocalDate startOfYear = year != null ? LocalDate.of(year, 1, 1) : null;
+        LocalDate endOfYear = year != null ? LocalDate.of(year, 12, 31) : null;
+        return editionRepository.searchPublished(magazineId, free, startOfYear, endOfYear, pageable)
+                .map(edition -> EditionMapper.toResponse(edition, resolveCoverUrl(edition.getId())));
+    }
+
+    @Transactional(readOnly = true)
     public EditionResponse getById(Long id) {
         Edition edition = getActiveOrThrow(id);
+        return EditionMapper.toResponse(edition, resolveCoverUrl(id));
+    }
+
+    @Transactional(readOnly = true)
+    public EditionResponse getVisibleById(Long id, Authentication authentication) {
+        Edition edition = isContentManager(authentication)
+                ? getActiveOrThrow(id)
+                : editionRepository.findByIdAndPublishedTrueAndDeletedAtIsNull(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Edição", id));
         return EditionMapper.toResponse(edition, resolveCoverUrl(id));
     }
 
@@ -144,5 +166,11 @@ public class EditionService {
     private Edition getActiveOrThrow(Long id) {
         return editionRepository.findByIdAndDeletedAtIsNull(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Edição", id));
+    }
+
+    private boolean isContentManager(Authentication authentication) {
+        return authentication != null && authentication.isAuthenticated()
+                && authentication.getAuthorities().stream().anyMatch(authority ->
+                "ROLE_ADMIN".equals(authority.getAuthority()) || "ROLE_EDITOR".equals(authority.getAuthority()));
     }
 }

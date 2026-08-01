@@ -18,6 +18,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -50,13 +51,13 @@ public class EditionController {
             @RequestParam(required = false) Long magazineId,
             @RequestParam(required = false) Boolean free,
             @RequestParam(required = false) Integer year,
-            @PageableDefault(size = 10) Pageable pageable) {
-        return editionService.list(magazineId, free, year, pageable);
+            @PageableDefault(size = 10) Pageable pageable, Authentication authentication) {
+        return editionService.listVisible(magazineId, free, year, pageable, authentication);
     }
 
     @GetMapping("/{id}")
-    public EditionResponse getById(@PathVariable Long id) {
-        return editionService.getById(id);
+    public EditionResponse getById(@PathVariable Long id, Authentication authentication) {
+        return editionService.getVisibleById(id, authentication);
     }
 
     @PostMapping

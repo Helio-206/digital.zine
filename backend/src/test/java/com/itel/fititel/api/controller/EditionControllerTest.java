@@ -82,13 +82,13 @@ class EditionControllerTest {
 
     @Test
     void listIsPublic() throws Exception {
-        when(editionService.list(any(), any(), any(), any())).thenReturn(Page.empty());
+        when(editionService.listVisible(any(), any(), any(), any(), any())).thenReturn(Page.empty());
         mockMvc.perform(get("/api/v1/editions")).andExpect(status().isOk());
     }
 
     @Test
     void getByIdIsPublic() throws Exception {
-        when(editionService.getById(10L)).thenReturn(sampleEdition());
+        when(editionService.getVisibleById(anyLong(), any())).thenReturn(sampleEdition());
         mockMvc.perform(get("/api/v1/editions/10"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(10))
